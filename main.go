@@ -640,8 +640,19 @@ func backupRoot(cacheDir string) string {
 
 // backupPath is the backup location of the first version of path that
 // dotfiles replaced (the one `dotfiles uninstall` restores).
+//
+// The absolute path is mirrored below the backup directory. On Windows its
+// volume ("C:", `\\server\share`) becomes a plain directory ("C",
+// `server\share`): a colon inside a path is invalid there.
 func backupPath(cacheDir, path string) string {
-	return filepath.Join(backupRoot(cacheDir), path)
+	vol := filepath.VolumeName(path)
+	return filepath.Join(backupRoot(cacheDir), volumeDir(vol), path[len(vol):])
+}
+
+// volumeDir turns a Windows volume name into a relative directory name.
+// It is "" for the empty volume of Unix paths.
+func volumeDir(vol string) string {
+	return strings.Trim(strings.NewReplacer(":", "", "?", "").Replace(vol), `\/.`)
 }
 
 // backupFile moves path below the backup directory, mirroring its absolute

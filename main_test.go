@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -190,5 +191,29 @@ func TestInstalledByMise(t *testing.T) {
 		if got := installedByMise(tc.exe); got != tc.want {
 			t.Errorf("installedByMise(%q) = %v, want %v", tc.exe, got, tc.want)
 		}
+	}
+}
+
+func TestVolumeDir(t *testing.T) {
+	for vol, want := range map[string]string{
+		"":               "",
+		"C:":             "C",
+		`\\server\share`: `server\share`,
+		`\\?\C:`:         "C",
+		"//server/share": "server/share",
+	} {
+		if got := volumeDir(vol); got != want {
+			t.Errorf("volumeDir(%q) = %q, want %q", vol, got, want)
+		}
+	}
+}
+
+func TestBackupPathUnixUnchanged(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("Unix paths")
+	}
+	got := backupPath("/s/dotfiles/installed_cache", "/home/me/.bashrc")
+	if want := "/s/dotfiles/backup/home/me/.bashrc"; got != want {
+		t.Errorf("backupPath = %q, want %q", got, want)
 	}
 }
