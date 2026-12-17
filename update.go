@@ -142,15 +142,40 @@ func installedByMise(exe string) bool {
 // updateWithMise lets mise update the program: replacing the binary inside
 // mise's install directory would leave mise with a wrong idea of the version.
 func updateWithMise(noApply bool) int {
+	current := getVersion()
 	if code := runCmd("mise", "upgrade", dotfilesMiseTool); code != 0 {
 		fmt.Printf("❌ mise upgrade %s failed\n", dotfilesMiseTool)
 		return code
+	}
+	// The program mise now resolves (it respects a pinned version).
+	out, err := exec.Command("mise", "which", "dotfiles").Output()
+	if err != nil {
+		fmt.Printf("❌ mise which dotfiles: %v\n", err)
+		return 1
+	}
+	exe := strings.TrimSpace(string(out))
+	installed := current
+	if out, err := exec.Command(exe, "version").Output(); err == nil {
+		installed = strings.TrimSpace(string(out))
+	}
+	switch latest, err := latestVersion(); {
+	case err != nil:
+		fmt.Printf("dotfiles %s (could not check for a newer release: %v)\n", installed, err)
+	case isNewer(latest, installed):
+		// mise reads the versions from the Go proxy and caches them, so a
+		// fresh release can take a while to show up. Or the version is pinned.
+		fmt.Printf("⚠️  mise has dotfiles %s, but %s is released. mise may not see it yet: try again\n", installed, latest)
+		fmt.Printf("   later, and check that %s is not pinned in your mise config.\n", dotfilesMiseTool)
+	case installed != current:
+		fmt.Printf("✅ Updated dotfiles %s -> %s\n", current, installed)
+	default:
+		fmt.Printf("✅ dotfiles %s is the newest version.\n", installed)
 	}
 	if noApply {
 		return 0
 	}
 	// Apply with the new program, so the new templates are used.
-	return runCmd("mise", "exec", dotfilesMiseTool+"@latest", "--", "dotfiles", "apply")
+	return runCmd(exe, "apply")
 }
 
 func runCmd(name string, args ...string) int {

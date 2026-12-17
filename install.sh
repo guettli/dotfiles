@@ -4,6 +4,10 @@
 # Prefer mise (see README.md); use this script only if you can't use mise:
 #
 #   mise use -g go go:github.com/guettli/dotfiles
+#   mise exec -- dotfiles init
+#   mise exec -- dotfiles apply
+#
+# Without mise:
 #
 #   curl -fsSL https://raw.githubusercontent.com/guettli/dotfiles/main/install.sh | sh
 #

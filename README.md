@@ -1,6 +1,6 @@
 # dotfiles
 
-A good default shell environment for Linux and macOS, installed with one command.
+A good default shell environment for Linux and macOS, installed with a few commands.
 
 You get:
 
@@ -14,11 +14,12 @@ You get:
   repositories, and `prek` pre-commit hooks
 
 It changes only your user account. It needs no root and no `sudo`, and you can undo it with
-`dotfiles uninstall`.
+`dotfiles uninstall` (then `mise unuse -g go:github.com/guettli/dotfiles`).
 
 ## Install
 
-With [mise](https://mise.jdx.dev/getting-started.html) (recommended):
+With [mise](https://mise.jdx.dev/getting-started.html) (recommended). If you don't have mise
+yet: `curl https://mise.run | sh`, and put `~/.local/bin` on your `PATH`.
 
 ```bash
 mise use -g go go:github.com/guettli/dotfiles
@@ -35,13 +36,14 @@ dotfiles tips     # what the new shell can do
 dotfiles doctor   # check the setup; it prints the command for each problem it finds
 ```
 
-You need `curl`, `git` and `tar`. On Ubuntu, `sudo apt-get install bash-completion` gives you
+You need `git` (Go fetches the source with it). On Ubuntu, `sudo apt-get install bash-completion` gives you
 completion for more commands; `dotfiles doctor` tells you if it is missing.
 
 ### Without mise: install.sh
 
 Use this only if you really can't use mise as above. The script downloads the release binary to
-`~/.local/bin`, installs mise if it is missing, asks for your name and email, then runs `apply`:
+`~/.local/bin`, installs mise if it is missing, asks for your name and email, then runs `apply`.
+It needs `curl`, `git` and `tar`:
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/guettli/dotfiles/main/install.sh | sh

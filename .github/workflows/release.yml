@@ -2,7 +2,7 @@ name: Release
 
 # Every commit on main that passed CI is released: Renovate's tool bumps (and
 # everything else) reach users only through a release (`dotfiles update`,
-# install.sh, and the sandbox fleet's `go run ...@latest`). The commit gets the
+# `mise use`/`mise upgrade` of go:github.com/guettli/dotfiles, install.sh, and the sandbox fleet's `go run ...@latest`). The commit gets the
 # next patch version; a v* tag pushed by hand is released as it is.
 #
 # After CI, not next to it: the fleet runs @latest, so a tag must never point
