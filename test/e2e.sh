@@ -51,9 +51,12 @@ test "$("$sh" -ic 'echo $FROM_INSTALLER' </dev/null 2>/dev/null | tail -n1)" = 1
 # git uses the configured identity.
 test "$(git config user.email)" = ci@example.com
 
-# Installed with mise: doctor has nothing to say about how.
-dotfiles doctor | tee "$HOME/doctor.log" || true
-if grep -q 'not installed with mise' "$HOME/doctor.log"; then exit 1; fi
+# Installed with mise: doctor has nothing to say about how ...
+if dotfiles doctor | grep 'install.sh'; then exit 1; fi
+# ... but reports a program left over from the former install.sh.
+cp "$(mise which dotfiles)" "$HOME/.local/bin/dotfiles"
+dotfiles doctor | grep -q 'left over from the former install.sh'
+rm "$HOME/.local/bin/dotfiles"
 dotfiles tips >/dev/null
 
 # Uninstall restores the old rc file.

@@ -34,8 +34,11 @@ mise use -g go go:github.com/guettli/dotfiles
 mise exec -- dotfiles apply   # asks for your name and email first
 ```
 
+Without questions, e.g. for a script: `mise exec -- dotfiles init --name "Jane Doe" --email
+jane@example.com` before `apply`.
+
 mise builds dotfiles from source with Go, so `go` is in the command; leave it out if you
-already have Go. You need `curl` and `git`. `mise exec --` is only needed in this terminal: the
+already have Go. You need `curl`, and `git` (dotfiles configures it and clones with it). `mise exec --` is only needed in this terminal: the
 new shell config activates mise. Open a new terminal afterwards, and run:
 
 ```bash
