@@ -652,7 +652,7 @@ func backupPath(cacheDir, path string) string {
 // volumeDir turns a Windows volume name into a relative directory name.
 // It is "" for the empty volume of Unix paths.
 func volumeDir(vol string) string {
-	return strings.NewReplacer(":", "", "?", "").Replace(strings.TrimLeft(vol, `\/`))
+	return strings.Trim(strings.NewReplacer(":", "", "?", "").Replace(vol), `\/.`)
 }
 
 // backupFile moves path below the backup directory, mirroring its absolute

@@ -193,12 +193,13 @@ func TestInstalledByMise(t *testing.T) {
 		}
 	}
 }
+
 func TestVolumeDir(t *testing.T) {
 	for vol, want := range map[string]string{
 		"":               "",
 		"C:":             "C",
 		`\\server\share`: `server\share`,
-		`\\?\C:`:         `\C`,
+		`\\?\C:`:         "C",
 		"//server/share": "server/share",
 	} {
 		if got := volumeDir(vol); got != want {
