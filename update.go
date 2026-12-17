@@ -102,6 +102,9 @@ func runUpdate(args []string) int {
 		fmt.Println("    go run github.com/guettli/dotfiles@latest apply")
 		return 0
 	}
+	if installedByMise(exe) {
+		return updateWithMise(*noApply)
+	}
 
 	latest, err := latestVersion()
 	if err != nil {
@@ -123,7 +126,35 @@ func runUpdate(args []string) int {
 		return 0
 	}
 	// Apply with the new program, so the new templates are used.
-	cmd := exec.Command(exe, "apply")
+	return runCmd(exe, "apply")
+}
+
+// dotfilesMiseTool is the mise tool name of the recommended install
+// (`mise use -g go:github.com/guettli/dotfiles`).
+const dotfilesMiseTool = "go:github.com/guettli/dotfiles"
+
+// installedByMise reports whether exe was installed by mise's go backend,
+// which keeps it in <mise data dir>/installs/go-github-com-guettli-dotfiles/.
+func installedByMise(exe string) bool {
+	return strings.Contains(filepath.ToSlash(exe), "/installs/go-github-com-guettli-dotfiles/")
+}
+
+// updateWithMise lets mise update the program: replacing the binary inside
+// mise's install directory would leave mise with a wrong idea of the version.
+func updateWithMise(noApply bool) int {
+	if code := runCmd("mise", "upgrade", dotfilesMiseTool); code != 0 {
+		fmt.Printf("❌ mise upgrade %s failed\n", dotfilesMiseTool)
+		return code
+	}
+	if noApply {
+		return 0
+	}
+	// Apply with the new program, so the new templates are used.
+	return runCmd("mise", "exec", dotfilesMiseTool+"@latest", "--", "dotfiles", "apply")
+}
+
+func runCmd(name string, args ...string) int {
+	cmd := exec.Command(name, args...)
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = os.Stdin, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		var exitErr *exec.ExitError

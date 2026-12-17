@@ -176,3 +176,19 @@ email = "j@acme.com"
 		t.Fatal("expected an error for an org url without host/name, got nil")
 	}
 }
+
+func TestInstalledByMise(t *testing.T) {
+	for _, tc := range []struct {
+		exe  string
+		want bool
+	}{
+		{"/home/me/.local/share/mise/installs/go-github-com-guettli-dotfiles/0.1.10/bin/dotfiles", true},
+		{"/data/mise/installs/go-github-com-guettli-dotfiles/latest/bin/dotfiles", true},
+		{"/home/me/.local/bin/dotfiles", false},
+		{"/home/me/go/bin/dotfiles", false},
+	} {
+		if got := installedByMise(tc.exe); got != tc.want {
+			t.Errorf("installedByMise(%q) = %v, want %v", tc.exe, got, tc.want)
+		}
+	}
+}

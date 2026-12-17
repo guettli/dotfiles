@@ -1,6 +1,10 @@
 #!/bin/sh
 # Install dotfiles: a good default shell environment.
 #
+# Prefer mise (see README.md); use this script only if you can't use mise:
+#
+#   mise use -g go go:github.com/guettli/dotfiles
+#
 #   curl -fsSL https://raw.githubusercontent.com/guettli/dotfiles/main/install.sh | sh
 #
 # Arguments are passed to `dotfiles init`, for example:
