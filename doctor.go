@@ -51,6 +51,7 @@ func runDoctor(args []string) int {
 	} else {
 		d.ok("dotfiles %s", current)
 	}
+	checkInstall(d)
 
 	// Config
 	cfg, err := loadUserConfig(homeDir, *configPath)
@@ -68,6 +69,20 @@ func runDoctor(args []string) int {
 	checkClipboard(d)
 
 	return finishDoctor(d)
+}
+
+// checkInstall recommends mise for a program installed another way, for
+// example by the former install.sh into ~/.local/bin.
+func checkInstall(d *doctor) {
+	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	if err != nil || strings.Contains(exe, "go-build") || installedByMise(exe) {
+		return
+	}
+	d.warn(fmt.Sprintf("mise use -g go %s\nrm %s", dotfilesMiseTool, exe),
+		"dotfiles is not installed with mise (%s). Switch to mise, then remove the old program:", tildePath(exe))
 }
 
 func finishDoctor(d *doctor) int {

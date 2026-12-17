@@ -18,35 +18,40 @@ It changes only your user account. It needs no root and no `sudo`, and you can u
 
 ## Install
 
-With [mise](https://mise.jdx.dev/getting-started.html) (recommended). If you don't have mise
-yet: `curl https://mise.run | sh`, and put `~/.local/bin` on your `PATH`.
+**1. Install [mise](https://mise.jdx.dev/)**, if you don't have it yet:
+
+```bash
+curl https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"   # only for this terminal; dotfiles sets it up for new ones
+```
+
+Other ways (Homebrew, apt, dnf, winget, ...): [mise: Installing](https://mise.jdx.dev/installing-mise.html).
+
+**2. Install dotfiles:**
 
 ```bash
 mise use -g go go:github.com/guettli/dotfiles
-mise exec -- dotfiles init    # asks for your name and email
-mise exec -- dotfiles apply
+mise exec -- dotfiles apply   # asks for your name and email first
 ```
 
-mise builds dotfiles with Go, so `go` is in the command; leave it out if you already have Go.
-`mise exec --` is only needed until you open a new terminal: the new shell config activates
-mise. Open a new terminal afterwards, and run:
+mise builds dotfiles from source with Go, so `go` is in the command; leave it out if you
+already have Go. You need `curl` and `git`. `mise exec --` is only needed in this terminal: the
+new shell config activates mise. Open a new terminal afterwards, and run:
 
 ```bash
 dotfiles tips     # what the new shell can do
 dotfiles doctor   # check the setup; it prints the command for each problem it finds
 ```
 
-You need `git` (Go fetches the source with it). On Ubuntu, `sudo apt-get install bash-completion` gives you
-completion for more commands; `dotfiles doctor` tells you if it is missing.
+On Ubuntu, `sudo apt-get install bash-completion` gives you completion for more commands;
+`dotfiles doctor` tells you if it is missing.
 
-### Without mise: install.sh
-
-Use this only if you really can't use mise as above. The script downloads the release binary to
-`~/.local/bin`, installs mise if it is missing, asks for your name and email, then runs `apply`.
-It needs `curl`, `git` and `tar`:
+**Installed with the former `install.sh`?** It put the program into `~/.local/bin`, and
+`dotfiles update` keeps it working. To switch to mise (`dotfiles doctor` shows this too):
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/guettli/dotfiles/main/install.sh | sh
+mise use -g go go:github.com/guettli/dotfiles
+rm ~/.local/bin/dotfiles
 ```
 
 ### Try it first
@@ -57,7 +62,7 @@ Try it in a throwaway container. It does not touch your machine:
 docker run --rm -it ubuntu:24.04 bash -c \
   'apt-get update && apt-get install -y curl git && curl -fsSL https://mise.run | sh &&
    export PATH=$HOME/.local/bin:$PATH && mise use -g go go:github.com/guettli/dotfiles &&
-   mise exec -- dotfiles init && mise exec -- dotfiles apply && exec bash'
+   mise exec -- dotfiles apply && exec bash'
 ```
 
 ## Commands
@@ -200,9 +205,9 @@ read `~/.config/git/config`.
 - Files that existed before dotfiles (your old `~/.bashrc`) are moved to the backup directory,
   not deleted. `dotfiles uninstall` restores them. Symlinks (GNU stow) are moved as links, never
   written through.
-- With mise, Go checks the downloaded source against the Go checksum database
-  (sum.golang.org). `install.sh` and `dotfiles update` (without mise) check the release archive
-  against the release's `checksums.txt`.
+- Go checks the downloaded source against the Go checksum database (sum.golang.org).
+  `dotfiles update` of an install outside mise checks the release archive against the release's
+  `checksums.txt`.
 
 ## Without installing
 
@@ -230,7 +235,7 @@ go run . diff
 go run . apply
 ```
 
-`test/e2e.sh` installs everything into a fresh machine (CI runs it in Ubuntu and Fedora
-containers). Every push to main is released: it gets the next patch version and
+`test/e2e.sh` installs mise and then the pushed commit into a fresh machine, as the
+[Install](#install) section says (CI runs it in Ubuntu and Fedora containers and on macOS). Every push to main is released: it gets the next patch version and
 [GoReleaser](https://goreleaser.com/) builds the binaries. Push a `v*` tag yourself for a
 minor or major version.
