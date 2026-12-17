@@ -6,7 +6,7 @@
 // tools every dotfiles user gets), plus Go modules and GitHub Actions. Weekly,
 // grouped into few PRs, 14 days after a release. A merged PR is released
 // automatically (.github/workflows/release.yml); users get it with
-// `dotfiles update`, the sandbox fleet with its next `go run ...@latest`.
+// `dotfiles update` (or `mise upgrade`), the sandbox fleet with its next `go run ...@latest`.
 {
   $schema: "https://docs.renovatebot.com/renovate-schema.json",
   extends: ["config:recommended", "helpers:pinGitHubActionDigests"],

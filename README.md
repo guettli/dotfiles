@@ -1,6 +1,6 @@
 # dotfiles
 
-A good default shell environment for Linux and macOS, installed with one command.
+A good default shell environment for Linux and macOS, installed with a few commands.
 
 You get:
 
@@ -14,24 +14,40 @@ You get:
   repositories, and `prek` pre-commit hooks
 
 It changes only your user account. It needs no root and no `sudo`, and you can undo it with
-`dotfiles uninstall`.
+`dotfiles uninstall` (then `mise unuse -g go:github.com/guettli/dotfiles`).
 
 ## Install
 
+With [mise](https://mise.jdx.dev/getting-started.html) (recommended). If you don't have mise
+yet: `curl https://mise.run | sh`, and put `~/.local/bin` on your `PATH`.
+
 ```bash
-curl -fsSL https://raw.githubusercontent.com/guettli/dotfiles/main/install.sh | sh
+mise use -g go go:github.com/guettli/dotfiles
+mise exec -- dotfiles init    # asks for your name and email
+mise exec -- dotfiles apply
 ```
 
-The script asks for your name and email, then installs everything. Open a new terminal
-afterwards, and run:
+mise builds dotfiles with Go, so `go` is in the command; leave it out if you already have Go.
+`mise exec --` is only needed until you open a new terminal: the new shell config activates
+mise. Open a new terminal afterwards, and run:
 
 ```bash
 dotfiles tips     # what the new shell can do
 dotfiles doctor   # check the setup; it prints the command for each problem it finds
 ```
 
-You need `curl`, `git` and `tar`. On Ubuntu, `sudo apt-get install bash-completion` gives you
+You need `git` (Go fetches the source with it). On Ubuntu, `sudo apt-get install bash-completion` gives you
 completion for more commands; `dotfiles doctor` tells you if it is missing.
+
+### Without mise: install.sh
+
+Use this only if you really can't use mise as above. The script downloads the release binary to
+`~/.local/bin`, installs mise if it is missing, asks for your name and email, then runs `apply`.
+It needs `curl`, `git` and `tar`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/guettli/dotfiles/main/install.sh | sh
+```
 
 ### Try it first
 
@@ -39,7 +55,9 @@ Try it in a throwaway container. It does not touch your machine:
 
 ```bash
 docker run --rm -it ubuntu:24.04 bash -c \
-  'apt-get update && apt-get install -y curl git && curl -fsSL https://raw.githubusercontent.com/guettli/dotfiles/main/install.sh | sh && exec bash'
+  'apt-get update && apt-get install -y curl git && curl -fsSL https://mise.run | sh &&
+   export PATH=$HOME/.local/bin:$PATH && mise use -g go go:github.com/guettli/dotfiles &&
+   mise exec -- dotfiles init && mise exec -- dotfiles apply && exec bash'
 ```
 
 ## Commands
@@ -51,7 +69,7 @@ docker run --rm -it ubuntu:24.04 bash -c \
 | `dotfiles apply` | Install the tools and write the config files |
 | `dotfiles doctor` | Check the setup and show how to fix problems |
 | `dotfiles tips` | Show what the new shell can do |
-| `dotfiles update` | Update dotfiles itself, then apply |
+| `dotfiles update` | Update dotfiles itself (with `mise upgrade` when mise installed it), then apply |
 | `dotfiles uninstall` | Remove the managed files and restore the ones from before |
 
 ## Your own changes
@@ -182,10 +200,11 @@ read `~/.config/git/config`.
 - Files that existed before dotfiles (your old `~/.bashrc`) are moved to the backup directory,
   not deleted. `dotfiles uninstall` restores them. Symlinks (GNU stow) are moved as links, never
   written through.
-- `install.sh` and `dotfiles update` check the release archive against the release's
-  `checksums.txt`.
+- With mise, Go checks the downloaded source against the Go checksum database
+  (sum.golang.org). `install.sh` and `dotfiles update` (without mise) check the release archive
+  against the release's `checksums.txt`.
 
-## Without the installer
+## Without installing
 
 With [Go](https://go.dev/install) and [mise](https://mise.jdx.dev/getting-started.html)
 installed, you can run it straight from GitHub:
