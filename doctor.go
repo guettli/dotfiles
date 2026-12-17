@@ -51,6 +51,7 @@ func runDoctor(args []string) int {
 	} else {
 		d.ok("dotfiles %s", current)
 	}
+	checkInstall(d, homeDir)
 
 	// Config
 	cfg, err := loadUserConfig(homeDir, *configPath)
@@ -68,6 +69,38 @@ func runDoctor(args []string) int {
 	checkClipboard(d)
 
 	return finishDoctor(d)
+}
+
+// checkInstall reports the program the former install.sh put into
+// ~/.local/bin: it is not updated by mise, and it can shadow mise's dotfiles
+// in shells without mise activation (~/.local/bin comes first in PATH).
+func checkInstall(d *doctor, homeDir string) {
+	exe, err := os.Executable()
+	if err == nil {
+		exe, err = filepath.EvalSymlinks(exe)
+	}
+	if err != nil {
+		return
+	}
+	problem, fix := legacyInstallHint(homeDir, exe)
+	if problem != "" {
+		d.warn(fix, "%s", problem)
+	}
+}
+
+// legacyInstallHint returns what to say about an old ~/.local/bin/dotfiles;
+// exe is the running program. Empty when there is none.
+func legacyInstallHint(homeDir, exe string) (problem, fix string) {
+	legacy := filepath.Join(homeDir, ".local", "bin", "dotfiles")
+	if _, err := os.Lstat(legacy); err != nil {
+		return "", ""
+	}
+	if installedByMise(exe) {
+		return fmt.Sprintf("%s is left over from the former install.sh. mise installs dotfiles now; remove it:", tildePath(legacy)),
+			"rm " + legacy
+	}
+	return fmt.Sprintf("%s was installed by the former install.sh. Switch to mise, then remove it:", tildePath(legacy)),
+		fmt.Sprintf("mise use -g go %s\nrm %s", dotfilesMiseTool, legacy)
 }
 
 func finishDoctor(d *doctor) int {

@@ -1,23 +1,30 @@
 #!/bin/sh
 # End to end test on a fresh machine (CI runs it in Ubuntu and Fedora
-# containers and on macOS). Needs DOTFILES_BINARY: a built dotfiles binary.
+# containers and on macOS). It installs like the README says: mise first,
+# then dotfiles with `mise use -g go go:github.com/guettli/dotfiles@<ref>`.
+# DOTFILES_REF: the commit to install (it must be pushed to GitHub).
 # E2E_SHELL: bash or zsh, passed to init; unset: init detects the shell from
 # the login shell, which must then be bash (root in a container, the macOS
 # runner).
 set -eux
 
-: "${DOTFILES_BINARY:?set DOTFILES_BINARY to a built dotfiles binary}"
+: "${DOTFILES_REF:?set DOTFILES_REF to a commit pushed to GitHub}"
 sh="${E2E_SHELL:-bash}"
 rc="$HOME/.${sh}rc"
 cd "$(dirname "$0")/.."
 
 printf '# my old rc file\nalias old=yes\n' >"$rc"
 
-# Fresh install, non-interactive.
+# Fresh install, non-interactive: mise, then dotfiles.
+curl -fsSL https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"
+mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
 set -- --name "CI User" --email ci@example.com
 if [ -n "${E2E_SHELL:-}" ]; then set -- "$@" --shell "$E2E_SHELL"; fi
-DOTFILES_BINARY="$DOTFILES_BINARY" sh ./install.sh "$@" </dev/null
-export PATH="$HOME/.local/bin:$PATH"
+mise exec -- dotfiles init "$@" </dev/null
+mise exec -- dotfiles apply </dev/null
+# Like a new terminal, where the shell config activates mise.
+export PATH="$HOME/.local/share/mise/shims:$PATH"
 
 grep -q "shell = \"$sh\"" "$HOME/.config/dotfiles/config.toml"
 # bash is always configured; zsh only when chosen.
@@ -26,7 +33,7 @@ if [ "$sh" = bash ]; then test ! -e "$HOME/.zshrc"; fi
 grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
 
 # The new interactive shell has the tools (eza has no macOS builds).
-tools="starship atuin zoxide fzf bat micro rg fd lazygit tldr prek"
+tools="dotfiles starship atuin zoxide fzf bat micro rg fd lazygit tldr prek"
 if [ "$(uname)" = Linux ]; then tools="$tools eza"; fi
 "$sh" -ic "command -v $tools && type z && alias ll" </dev/null
 
@@ -44,7 +51,12 @@ test "$("$sh" -ic 'echo $FROM_INSTALLER' </dev/null 2>/dev/null | tail -n1)" = 1
 # git uses the configured identity.
 test "$(git config user.email)" = ci@example.com
 
-dotfiles doctor || true
+# Installed with mise: doctor has nothing to say about how ...
+if dotfiles doctor | grep 'install.sh'; then exit 1; fi
+# ... but reports a program left over from the former install.sh.
+cp "$(mise which dotfiles)" "$HOME/.local/bin/dotfiles"
+dotfiles doctor | grep -q 'left over from the former install.sh'
+rm "$HOME/.local/bin/dotfiles"
 dotfiles tips >/dev/null
 
 # Uninstall restores the old rc file.

@@ -217,3 +217,25 @@ func TestBackupPathUnixUnchanged(t *testing.T) {
 		t.Errorf("backupPath = %q, want %q", got, want)
 	}
 }
+
+func TestLegacyInstallHint(t *testing.T) {
+	home := t.TempDir()
+	miseExe := filepath.Join(home, ".local/share/mise/installs/go-github-com-guettli-dotfiles/1.0.0/bin/dotfiles")
+	legacy := filepath.Join(home, ".local", "bin", "dotfiles")
+
+	if p, _ := legacyInstallHint(home, miseExe); p != "" {
+		t.Errorf("no ~/.local/bin/dotfiles: got %q", p)
+	}
+	if err := os.MkdirAll(filepath.Dir(legacy), 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(legacy, nil, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if p, fix := legacyInstallHint(home, miseExe); !strings.Contains(p, "left over") || fix != "rm "+legacy {
+		t.Errorf("running from mise: got %q, %q", p, fix)
+	}
+	if p, fix := legacyInstallHint(home, legacy); !strings.Contains(p, "Switch to mise") || !strings.Contains(fix, "mise use -g go "+dotfilesMiseTool) {
+		t.Errorf("running the old program: got %q, %q", p, fix)
+	}
+}

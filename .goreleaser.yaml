@@ -10,8 +10,9 @@ builds:
 
 archives:
   - formats: [tar.gz]
-    # No version in the name: install.sh downloads
-    # releases/latest/download/dotfiles_<os>_<arch>.tar.gz
+    # No version in the name: installs from the former install.sh (in
+    # ~/.local/bin) update with `dotfiles update`, which downloads
+    # releases/download/<tag>/dotfiles_<os>_<arch>.tar.gz
     name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
     files:
       - LICENSE
