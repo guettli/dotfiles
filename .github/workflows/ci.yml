@@ -44,9 +44,17 @@ jobs:
         run: |
           go build -o dotfiles.exe .
           ./dotfiles.exe init --name "CI User" --email ci@example.com --shell bash
-          ./dotfiles.exe doctor | tee doctor.log || true
-          grep -q "dotfiles" doctor.log
-          if grep -E "chsh|apt-get|dnf|brew " doctor.log; then exit 1; fi
+          # 0: no problems, 1: problems found; anything else is a crash.
+          code=0; ./dotfiles.exe doctor >doctor.log 2>&1 || code=$?
+          cat doctor.log
+          test "$code" -le 1
+          grep -qE "problem\(s\)|Everything looks good" doctor.log
+          if grep -E "chsh|apt-get|dnf |brew |sudo|getent|mise\.run" doctor.log; then exit 1; fi
+          # A shell whose HOME is not the Windows home (MSYS2's default).
+          mkdir -p /tmp/otherhome
+          HOME=/tmp/otherhome ./dotfiles.exe doctor >doctor2.log 2>&1 || true
+          cat doctor2.log
+          grep -q "but dotfiles writes to" doctor2.log
 
   e2e:
     # Install on a fresh machine like a new coworker would.

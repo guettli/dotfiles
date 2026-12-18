@@ -255,7 +255,8 @@ func TestWindowsMiseUpdateHint(t *testing.T) {
 		`C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\jdx.mise_Microsoft.Winget.Source_8wekyb3d8bbwe\mise\bin\mise.exe`: "winget upgrade jdx.mise",
 		`C:\Users\me\scoop\apps\mise\current\bin\mise.exe`:                                                                     "scoop update mise",
 		`C:\ProgramData\chocolatey\bin\mise.exe`:                                                                               "choco upgrade mise",
-		`C:\msys64\ucrt64\bin\mise.exe`:                                                                                        "pacman -Syu   (MSYS2)",
+		`C:\ProgramData\scoop\shims\mise.exe`:                                                                                  "scoop update -g mise",
+		`C:\msys64\home\me\.local\bin\mise.exe`:                                                                                "mise self-update",
 		`C:\Users\me\.local\bin\mise.exe`:                                                                                      "mise self-update",
 	} {
 		if got := windowsMiseUpdateHint(real); got != want {

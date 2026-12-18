@@ -113,64 +113,94 @@ func finishDoctor(d *doctor) int {
 }
 
 func checkShell(d *doctor, cfg UserConfig) {
-	login := loginShell()
-	switch {
-	case runtime.GOOS == "windows":
+	if runtime.GOOS == "windows" {
 		checkShellWindows(d, cfg)
-	case filepath.Base(login) == cfg.Shell:
-		d.ok("login shell is %s", login)
-	default:
-		shellPath, err := exec.LookPath(cfg.Shell)
-		if err != nil {
-			d.warn(installHint(cfg.Shell), "%s is not installed", cfg.Shell)
-		} else {
-			d.warn("chsh -s "+shellPath+"\nor set shell = \""+filepath.Base(login)+"\" in ~/.config/dotfiles/config.toml",
-				"your login shell is %q, but the config says shell = %q", login, cfg.Shell)
-		}
+	} else {
+		checkLoginShell(d, cfg)
 	}
-
-	if cfg.Shell == "bash" {
-		// Go can't see MSYS2's /usr/share on Windows.
-		if runtime.GOOS != "windows" && !fileExists("/usr/share/bash-completion/bash_completion") && !fileExists("/etc/bash_completion") &&
-			!fileExists("/opt/homebrew/etc/profile.d/bash_completion.sh") {
-			d.warn(installHint("bash-completion"), "bash-completion is not installed: Tab completes only file names")
+	if cfg.Shell != "bash" {
+		return
+	}
+	if !bashCompletionInstalled() {
+		d.warn(installHint("bash-completion"), "bash-completion is not installed: Tab completes only file names")
+	}
+	// Login shells (ssh, macOS Terminal, MSYS2 and Git Bash terminals) read
+	// ~/.bash_profile instead of ~/.bashrc. It must load ~/.bashrc, or the
+	// setup is missing there.
+	home, _ := os.UserHomeDir()
+	for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
+		b, err := os.ReadFile(filepath.Join(home, name))
+		if err != nil {
+			continue
 		}
-		// Login shells (ssh, macOS Terminal) read ~/.bash_profile instead of
-		// ~/.bashrc. It must load ~/.bashrc, or the setup is missing there.
-		home, _ := os.UserHomeDir()
-		for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
-			b, err := os.ReadFile(filepath.Join(home, name))
-			if err != nil {
-				continue
-			}
-			if !bytes.Contains(b, []byte(".bashrc")) {
-				d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' >> ~/"+name,
-					"~/%s does not load ~/.bashrc, so login shells (ssh, MSYS2 and Git Bash terminals) miss the setup", name)
-			}
-			break // bash reads only the first one that exists
+		if !bytes.Contains(b, []byte(".bashrc")) {
+			d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' >> ~/"+name,
+				"~/%s does not load ~/.bashrc, so login shells miss the setup", name)
 		}
+		return // bash reads only the first one that exists
+	}
+	// None exists. On Linux and macOS, /etc/profile or the terminal loads
+	// ~/.bashrc; MSYS2's /etc/profile does not, and its terminals are login
+	// shells.
+	if runtime.GOOS == "windows" {
+		d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' > ~/.bash_profile",
+			"there is no ~/.bash_profile, so the login shells of MSYS2 terminals do not load ~/.bashrc")
 	}
 }
 
-// checkShellWindows: Windows has no login shell (and no chsh). Compare with
-// the shell dotfiles runs in (MSYS2, Git Bash), which sets SHELL.
+func checkLoginShell(d *doctor, cfg UserConfig) {
+	login := loginShell()
+	if filepath.Base(login) == cfg.Shell {
+		d.ok("login shell is %s", login)
+		return
+	}
+	shellPath, err := exec.LookPath(cfg.Shell)
+	if err != nil {
+		d.warn(installHint(cfg.Shell), "%s is not installed", cfg.Shell)
+		return
+	}
+	d.warn("chsh -s "+shellPath+"\nor set shell = \""+filepath.Base(login)+"\" in ~/.config/dotfiles/config.toml",
+		"your login shell is %q, but the config says shell = %q", login, cfg.Shell)
+}
+
+// bashCompletionInstalled looks for the file the managed ~/.bashrc sources.
+func bashCompletionInstalled() bool {
+	if runtime.GOOS == "windows" {
+		// Only MSYS2 has a bash-completion package; its /usr/share is a
+		// path Go can only reach through cygpath. Git Bash: nothing to do.
+		if _, err := exec.LookPath("pacman"); err != nil {
+			return true
+		}
+		out, err := exec.Command("cygpath", "-w", "/usr/share/bash-completion/bash_completion").Output()
+		return err != nil || fileExists(strings.TrimSpace(string(out)))
+	}
+	return fileExists("/usr/share/bash-completion/bash_completion") || fileExists("/etc/bash_completion") ||
+		fileExists("/opt/homebrew/etc/profile.d/bash_completion.sh")
+}
+
+// checkShellWindows: Windows has no login shell (and no chsh).
 func checkShellWindows(d *doctor, cfg UserConfig) {
+	if _, err := exec.LookPath(cfg.Shell); err != nil {
+		d.warn(installHint(cfg.Shell), "%s is not installed", cfg.Shell)
+		return
+	}
+	// SHELL is the default shell of MSYS2 or Git Bash, when bash exports it.
 	sh := os.Getenv("SHELL")
 	if sh == "" {
-		// bash does not always export SHELL (Git Bash): nothing to compare.
 		return
 	}
 	if name := strings.TrimSuffix(path.Base(filepath.ToSlash(sh)), ".exe"); name != cfg.Shell {
 		d.warn("set shell = \""+name+"\" in ~/.config/dotfiles/config.toml",
-			"you run %s, but the config says shell = %q", sh, cfg.Shell)
+			"your shell is %s, but the config says shell = %q", sh, cfg.Shell)
 		return
 	}
 	d.ok("shell is %s", sh)
 }
 
 // checkWindowsHome: dotfiles writes below the Windows home (%USERPROFILE%).
-// MSYS2 starts bash with HOME=/home/<user> by default, which then never
-// reads those files.
+// MSYS2 starts bash with HOME=/home/<user> (db_home: cygwin), which then never
+// reads those files. The MSYS2 runtime passes HOME to dotfiles as a Windows
+// path (C:\msys64\home\<user>). Git Bash uses the Windows home.
 func checkWindowsHome(d *doctor, homeDir string) {
 	if runtime.GOOS != "windows" {
 		return
@@ -179,20 +209,14 @@ func checkWindowsHome(d *doctor, homeDir string) {
 	if home == "" {
 		return
 	}
-	if strings.HasPrefix(home, "/") {
-		// Not converted by MSYS2 (e.g. /home/me): ask cygpath.
-		out, err := exec.Command("cygpath", "-w", home).Output()
-		if err != nil {
-			return
-		}
-		home = strings.TrimSpace(string(out))
-	}
 	if samePath(home, homeDir) {
 		d.ok("HOME is %s, where dotfiles writes", homeDir)
 		return
 	}
-	d.warn("MSYS2: put \"db_home: windows\" into /etc/nsswitch.conf, then open a new terminal\n"+
-		"or: setx HOME \""+homeDir+"\"",
+	d.warn("MSYS2: make the Windows home your HOME, then open a new terminal:\n"+
+		"    sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf\n"+
+		"or: setx HOME \""+homeDir+"\"\n"+
+		"Copy what you need from the old HOME (.ssh, .bash_history, ...) to "+homeDir+".",
 		"HOME is %s, but dotfiles writes to %s: your shell does not read the files dotfiles writes", home, homeDir)
 }
 
@@ -209,10 +233,7 @@ func installHint(pkg string) string {
 		return "brew install " + pkg
 	}
 	if runtime.GOOS == "windows" {
-		if _, err := exec.LookPath("pacman"); err == nil {
-			return "pacman -S " + pkg + "   (MSYS2)"
-		}
-		return "install " + pkg
+		return windowsInstallHint(pkg)
 	}
 	switch {
 	case fileExists("/usr/bin/apt-get"):
@@ -225,6 +246,18 @@ func installHint(pkg string) string {
 	return "install " + pkg + " with your package manager"
 }
 
+func windowsInstallHint(pkg string) string {
+	if pkg == "git" {
+		// Git for Windows reads ~/.config/git/config below the Windows home,
+		// like the native tools do; MSYS2's git uses the MSYS2 HOME.
+		return "winget install Git.Git"
+	}
+	if _, err := exec.LookPath("pacman"); err == nil {
+		return "pacman -S " + pkg + "   (MSYS2)"
+	}
+	return "install " + pkg + " (MSYS2: pacman -S " + pkg + ")"
+}
+
 func fileExists(path string) bool {
 	_, err := os.Stat(path)
 	return err == nil
@@ -235,6 +268,13 @@ func checkMise(d *doctor) {
 		fix := "curl https://mise.run | sh\ndotfiles apply"
 		if runtime.GOOS == "windows" {
 			fix = "winget install jdx.mise\ndotfiles apply"
+			if os.Getenv("MSYSTEM") != "" {
+				// MSYS2 does not inherit the Windows PATH by default, so it
+				// would not find the program winget installs.
+				fix = "winget install jdx.mise\n" +
+					"export MSYS2_PATH_TYPE=inherit   (in ~/.bash_profile, or start MSYS2 with -use-full-path; then open a new terminal)\n" +
+					"dotfiles apply"
+			}
 		}
 		d.warn(fix, "mise is not installed")
 		return

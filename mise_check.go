@@ -131,12 +131,12 @@ func windowsMiseUpdateHint(real string) string {
 	switch {
 	case strings.Contains(p, "/winget/"):
 		return "winget upgrade jdx.mise"
+	case strings.Contains(p, "programdata/scoop/"):
+		return "scoop update -g mise"
 	case strings.Contains(p, "/scoop/"):
 		return "scoop update mise"
 	case strings.Contains(p, "/chocolatey/"):
 		return "choco upgrade mise"
-	case strings.Contains(p, "/msys64/") || strings.Contains(p, "/msys2/"):
-		return "pacman -Syu   (MSYS2)"
 	default:
 		return "mise self-update"
 	}
