@@ -333,10 +333,6 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 			Destination: filepath.Join(homeDir, ".config", "tealdeer", "config.toml"),
 		},
 		{
-			Source:      "templates/tmux/tmux.conf",
-			Destination: filepath.Join(homeDir, ".tmux.conf"),
-		},
-		{
 			Source:      "templates/ripgrep/ripgreprc",
 			Destination: filepath.Join(homeDir, ".config", "ripgrep", "ripgreprc"),
 			NoHeader:    true,
@@ -368,6 +364,11 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 			Mode:        0755,
 		},
 	}
+	// No tmux on Windows (templates/mise/dotfiles.toml installs it only on
+	// Linux and macOS), so no config for it either.
+	if runtime.GOOS != "windows" {
+		configs = append(configs, tmuxConfig(homeDir))
+	}
 	if userConfig.Shell == "zsh" {
 		configs = append(configs,
 			Config{
@@ -393,6 +394,13 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 		})
 	}
 	return configs
+}
+
+func tmuxConfig(homeDir string) Config {
+	return Config{
+		Source:      "templates/tmux/tmux.conf",
+		Destination: filepath.Join(homeDir, ".tmux.conf"),
+	}
 }
 
 // tildePath shortens a path below the home directory to ~/...

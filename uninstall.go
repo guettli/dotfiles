@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -30,6 +31,12 @@ func runUninstall(args []string) int {
 	cfg.Shell = "zsh" // include the zsh files, whatever the shell is
 	cfg.Orgs = mergeOrgs(cfg.Orgs, cachedOrgNames(cacheDir))
 	configs := managedConfigs(homeDir, cfg)
+	if runtime.GOOS == "windows" {
+		// Versions before v0.1.17 wrote ~/.tmux.conf on Windows too.
+		tmux := tmuxConfig(homeDir)
+		tmux.Data = configs[0].Data
+		configs = append(configs, tmux)
+	}
 
 	fmt.Println("This removes the files dotfiles wrote and restores the ones which were")
 	fmt.Println("there before (from " + tildePath(backupRoot(cacheDir)) + ").")

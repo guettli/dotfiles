@@ -270,7 +270,13 @@ func TestIsNewer(t *testing.T) {
 		{"v0.1.0", "v0.1.0", false},
 		{"v0.1.0", "v0.10.0", false},
 		{"v1.0.0", "dev", false},
-		{"v1.0.0", "v0.0.0-20261118-abcdef", true},
+		// Pseudo-versions (a commit, `go install ...@<sha>`) were chosen on
+		// purpose: not outdated.
+		{"v1.0.0", "v0.0.0-20261118172249-cdeafc1a2b3c", false},
+		{"v0.1.17", "v0.1.16-0.20261218172249-cdeafc1a2b3c", false},
+		{"v0.1.17", "v0.1.16-0.20261218172249-cdeafc1a2b3c+dirty", false},
+		{"v0.2.0", "v0.1.16-rc.1", true},
+		{"v0.1.17", "v0.1.16+dirty", false},
 	}
 	for _, c := range cases {
 		if got := isNewer(c.latest, c.current); got != c.want {

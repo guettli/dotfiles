@@ -1,10 +1,13 @@
 package main
 
 import (
+	"encoding/json"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -293,5 +296,92 @@ func TestEnsureBashProfile(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(home, ".bash_profile")); !os.IsNotExist(err) {
 		t.Errorf("created .bash_profile next to .profile: %v", err)
+	}
+}
+
+func TestToolInstalled(t *testing.T) {
+	ours := filepath.Join("/home/me", ".config", "mise", "conf.d", "dotfiles.toml")
+	entry := func(version string, installed, active bool, src string) miseLsEntry {
+		e := miseLsEntry{Version: version, Installed: installed, Active: active}
+		e.Source.Path = src
+		return e
+	}
+	tool := miseTool{Name: "starship", Version: "1.2.3"}
+	cases := []struct {
+		name    string
+		entries []miseLsEntry
+		want    bool
+	}{
+		{"pinned version installed", []miseLsEntry{entry("1.2.3", true, true, ours)}, true},
+		{"only an older version", []miseLsEntry{entry("1.2.2", true, true, ours)}, false},
+		// Our config is active, but the pinned version is missing: not
+		// mistaken for the user's own choice.
+		{"pinned version missing", []miseLsEntry{entry("1.2.3", false, true, ours), entry("1.2.2", true, false, "")}, false},
+		{"user's own version installed", []miseLsEntry{entry("1.0.0", true, true, "/home/me/.config/mise/config.toml")}, true},
+		{"user's own version missing", []miseLsEntry{entry("1.0.0", false, true, "/home/me/.config/mise/config.toml"), entry("1.2.3", true, false, "")}, false},
+	}
+	for _, c := range cases {
+		if got := toolInstalled(c.entries, tool, ours); got != c.want {
+			t.Errorf("%s: toolInstalled = %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestToolInstalledWindowsPath(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		t.Skip("Windows paths")
+	}
+	ours := `C:\Users\Me\.config\mise\conf.d\dotfiles.toml`
+	e := miseLsEntry{Version: "1.2.3", Installed: false, Active: true}
+	e.Source.Path = `c:/users/me/.config/mise/conf.d/dotfiles.toml`
+	// Our config, written differently: the pinned version is missing.
+	if toolInstalled([]miseLsEntry{e}, miseTool{Name: "starship", Version: "1.2.3"}, ours) {
+		t.Error("our own config not recognized")
+	}
+}
+
+// TestMiseSourcePathLive asks the real mise, after `dotfiles apply`, which
+// config a base tool comes from: it must be dotfiles' own, as toolInstalled
+// sees it. The e2e runs it; it shows how mise writes the path, e.g. on
+// Windows.
+func TestMiseSourcePathLive(t *testing.T) {
+	if os.Getenv("DOTFILES_LIVE_MISE") == "" {
+		t.Skip("needs mise and an applied home: set DOTFILES_LIVE_MISE=1")
+	}
+	home, err := os.UserHomeDir()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("mise", "ls", "starship", "-J")
+	cmd.Dir = home
+	out, err := cmd.Output()
+	if err != nil {
+		t.Fatalf("mise ls: %v", err)
+	}
+	var entries []miseLsEntry
+	if err := json.Unmarshal(out, &entries); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+	ours := filepath.Join(home, ".config", "mise", "conf.d", "dotfiles.toml")
+	for _, e := range entries {
+		if !e.Active {
+			continue
+		}
+		t.Logf("mise: %s from %q, dotfiles: %q", e.Version, e.Source.Path, ours)
+		if !isOurs(e.Source.Path, ours) {
+			t.Errorf("source %q is not dotfiles' %q", e.Source.Path, ours)
+		}
+		return
+	}
+	t.Fatalf("no active starship: %s", out)
+}
+
+// No tmux on Windows, so no ~/.tmux.conf either.
+func TestTmuxConfWindows(t *testing.T) {
+	has := slices.ContainsFunc(managedConfigs("/home/me", UserConfig{Shell: "bash"}), func(c Config) bool {
+		return strings.HasSuffix(c.Destination, ".tmux.conf")
+	})
+	if has == (runtime.GOOS == "windows") {
+		t.Errorf("~/.tmux.conf managed = %v on %s", has, runtime.GOOS)
 	}
 }

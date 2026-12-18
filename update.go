@@ -14,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"runtime"
 	"strconv"
 	"strings"
@@ -66,9 +67,24 @@ func parseSemver(v string) ([3]int, bool) {
 	return out, true
 }
 
+// pseudoVersion matches a Go pseudo-version like
+// v0.1.17-0.20261218172249-cdeafc1a2b3c (a commit, not a tag), optionally
+// with build metadata like +dirty.
+var pseudoVersion = regexp.MustCompile(`[-.]\d{14}-[0-9a-f]{12}(\+[0-9A-Za-z.-]+)?$`)
+
 // isNewer reports whether latest is a newer release than current. A current
-// version which is not a release (dev build, go run) is never outdated.
+// version which is not a release (dev build, go run, a commit installed with
+// `@<sha>`, a build with local changes: +dirty) is never outdated: it was
+// chosen on purpose.
 func isNewer(latest, current string) bool {
+	if pseudoVersion.MatchString(current) || strings.Contains(current, "+") {
+		return false
+	}
+	return semverNewer(latest, current)
+}
+
+// semverNewer compares the version numbers only (suffixes are ignored).
+func semverNewer(latest, current string) bool {
 	l, ok1 := parseSemver(latest)
 	c, ok2 := parseSemver(current)
 	if !ok1 || !ok2 {
@@ -118,7 +134,8 @@ func runUpdate(args []string) int {
 		return 1
 	}
 	current := getVersion()
-	if !isNewer(latest, current) && current != "dev" {
+	// A commit build is only replaced by a newer release, never downgraded.
+	if !semverNewer(latest, current) && current != "dev" {
 		fmt.Printf("✅ dotfiles %s is the newest version.\n", current)
 	} else {
 		fmt.Printf("⬇️  Updating dotfiles %s -> %s\n", current, latest)
@@ -176,25 +193,36 @@ func updateWithMise(noApply bool) int {
 		fmt.Printf("❌ mise upgrade %s failed\n", dotfilesMiseTool)
 		return code
 	}
-	// The program mise now resolves (it respects a pinned version).
-	out, err := exec.Command("mise", "which", "dotfiles").Output()
+	exe, installed, err := miseDotfiles(current)
 	if err != nil {
 		fmt.Printf("❌ mise which dotfiles: %v\n", err)
 		return 1
 	}
-	exe := strings.TrimSpace(string(out))
-	installed := current
-	if out, err := exec.Command(exe, "version").Output(); err == nil {
-		installed = strings.TrimSpace(string(out))
-	}
-	switch latest, err := latestVersion(); {
-	case err != nil:
-		fmt.Printf("dotfiles %s (could not check for a newer release: %v)\n", installed, err)
-	case isNewer(latest, installed):
+	latest, latestErr := latestVersion()
+	if latestErr == nil && isNewer(latest, installed) {
 		// mise reads the versions from the Go proxy and caches them, so a
-		// fresh release can take a while to show up. Or the version is pinned.
-		fmt.Printf("⚠️  mise has dotfiles %s, but %s is released. mise may not see it yet: try again\n", installed, latest)
-		fmt.Printf("   later, and check that %s is not pinned in your mise config.\n", dotfilesMiseTool)
+		// fresh release can take hours to show up in `mise upgrade`. Install
+		// the release explicitly: a "latest" request resolves to the newest
+		// installed version, so mise uses it from now on.
+		fmt.Printf("⬇️  mise does not list dotfiles %s yet, installing it explicitly\n", latest)
+		spec := dotfilesMiseTool + "@" + strings.TrimPrefix(latest, "v")
+		if code := runCmd("mise", "install", spec); code != 0 {
+			fmt.Printf("❌ mise install %s failed\n", spec)
+			return code
+		}
+		exe, installed, err = miseDotfiles(current)
+		if err != nil {
+			fmt.Printf("❌ mise which dotfiles: %v\n", err)
+			return 1
+		}
+	}
+	switch {
+	case latestErr != nil:
+		fmt.Printf("dotfiles %s (could not check for a newer release: %v)\n", installed, latestErr)
+	case isNewer(latest, installed):
+		// Installed, but not used: the mise config asks for another version.
+		fmt.Printf("⚠️  dotfiles %s is installed, but mise uses %s. Check that %s is not pinned\n", latest, installed, dotfilesMiseTool)
+		fmt.Println("   to an older version in your mise config (mise ls dotfiles shows where).")
 	case installed != current:
 		fmt.Printf("✅ Updated dotfiles %s -> %s\n", current, installed)
 	default:
@@ -205,6 +233,21 @@ func updateWithMise(noApply bool) int {
 	}
 	// Apply with the new program, so the new templates are used.
 	return runCmd(exe, "apply")
+}
+
+// miseDotfiles returns the dotfiles program mise resolves now (it respects a
+// pinned version) and its version; fallback if it can't tell.
+func miseDotfiles(fallback string) (exe, version string, err error) {
+	out, err := exec.Command("mise", "which", "dotfiles").Output()
+	if err != nil {
+		return "", "", err
+	}
+	exe = strings.TrimSpace(string(out))
+	version = fallback
+	if out, err := exec.Command(exe, "version").Output(); err == nil {
+		version = strings.TrimSpace(string(out))
+	}
+	return exe, version, nil
 }
 
 func runCmd(name string, args ...string) int {
