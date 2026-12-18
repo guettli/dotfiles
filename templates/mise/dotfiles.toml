@@ -7,7 +7,7 @@
 # released, and `dotfiles update` brings the new versions to a machine.
 [tools]
 starship = "1.27.0"
-atuin = "18.24.8"
+atuin = "18.26.0"
 direnv = "2.38.2"
 tmux = "3.8"
 ripgrep = "15.2.0"
