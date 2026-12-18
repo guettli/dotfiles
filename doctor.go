@@ -75,10 +75,7 @@ func runDoctor(args []string) int {
 // ~/.local/bin: it is not updated by mise, and it can shadow mise's dotfiles
 // in shells without mise activation (~/.local/bin comes first in PATH).
 func checkInstall(d *doctor, homeDir string) {
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
+	exe, err := runningProgram()
 	if err != nil {
 		return
 	}

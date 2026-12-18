@@ -89,10 +89,7 @@ func runUpdate(args []string) int {
 		return 2
 	}
 
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
+	exe, err := runningProgram()
 	if err != nil {
 		fmt.Printf("❌ cannot find the running program: %v\n", err)
 		return 1
@@ -104,6 +101,13 @@ func runUpdate(args []string) int {
 	}
 	if installedByMise(exe) {
 		return updateWithMise(*noApply)
+	}
+	if runtime.GOOS == "windows" {
+		// No Windows release archives, and Windows can't replace a running
+		// program.
+		fmt.Printf("dotfiles (%s) was not installed with mise. Install it with mise, it updates it:\n", exe)
+		fmt.Printf("    mise use -g go %s\n", dotfilesMiseTool)
+		return 1
 	}
 
 	latest, err := latestVersion()
@@ -127,6 +131,22 @@ func runUpdate(args []string) int {
 	}
 	// Apply with the new program, so the new templates are used.
 	return runCmd(exe, "apply")
+}
+
+// runningProgram is the path of this program, with symlinks resolved when
+// possible. On Windows, EvalSymlinks can fail for a path that works ("The
+// system cannot find the path specified"), e.g. through the links in mise's
+// install directory. The unresolved path is good enough then: it still shows
+// whether mise installed the program.
+func runningProgram() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		return real, nil
+	}
+	return exe, nil
 }
 
 // dotfilesMiseTool is the mise tool name of the recommended install

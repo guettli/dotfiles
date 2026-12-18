@@ -239,3 +239,20 @@ func TestLegacyInstallHint(t *testing.T) {
 		t.Errorf("running the old program: got %q, %q", p, fix)
 	}
 }
+
+func TestRunningProgram(t *testing.T) {
+	exe, err := runningProgram()
+	if err != nil || !filepath.IsAbs(exe) {
+		t.Fatalf("runningProgram() = %q, %v", exe, err)
+	}
+	if _, err := os.Stat(exe); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestInstalledByMiseWindowsPath(t *testing.T) {
+	exe := `C:\Users\me\AppData\Local\mise\installs\go-github-com-guettli-dotfiles\latest\bin\dotfiles.exe`
+	if runtime.GOOS == "windows" && !installedByMise(exe) {
+		t.Errorf("installedByMise(%q) = false", exe)
+	}
+}
