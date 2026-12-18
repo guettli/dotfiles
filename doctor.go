@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -61,6 +62,7 @@ func runDoctor(args []string) int {
 	}
 	d.ok("config: shell=%s, name=%q, email=%q", cfg.Shell, cfg.Name, cfg.PersonalEmail)
 
+	checkWindowsHome(d, homeDir)
 	checkShell(d, cfg)
 	checkMise(d)
 	checkManagedFiles(d, homeDir, cfg)
@@ -112,9 +114,12 @@ func finishDoctor(d *doctor) int {
 
 func checkShell(d *doctor, cfg UserConfig) {
 	login := loginShell()
-	if filepath.Base(login) == cfg.Shell {
+	switch {
+	case runtime.GOOS == "windows":
+		checkShellWindows(d, cfg)
+	case filepath.Base(login) == cfg.Shell:
 		d.ok("login shell is %s", login)
-	} else {
+	default:
 		shellPath, err := exec.LookPath(cfg.Shell)
 		if err != nil {
 			d.warn(installHint(cfg.Shell), "%s is not installed", cfg.Shell)
@@ -125,7 +130,8 @@ func checkShell(d *doctor, cfg UserConfig) {
 	}
 
 	if cfg.Shell == "bash" {
-		if !fileExists("/usr/share/bash-completion/bash_completion") && !fileExists("/etc/bash_completion") &&
+		// Go can't see MSYS2's /usr/share on Windows.
+		if runtime.GOOS != "windows" && !fileExists("/usr/share/bash-completion/bash_completion") && !fileExists("/etc/bash_completion") &&
 			!fileExists("/opt/homebrew/etc/profile.d/bash_completion.sh") {
 			d.warn(installHint("bash-completion"), "bash-completion is not installed: Tab completes only file names")
 		}
@@ -139,16 +145,74 @@ func checkShell(d *doctor, cfg UserConfig) {
 			}
 			if !bytes.Contains(b, []byte(".bashrc")) {
 				d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' >> ~/"+name,
-					"~/%s does not load ~/.bashrc, so login shells (ssh) miss the setup", name)
+					"~/%s does not load ~/.bashrc, so login shells (ssh, MSYS2 and Git Bash terminals) miss the setup", name)
 			}
 			break // bash reads only the first one that exists
 		}
 	}
 }
 
+// checkShellWindows: Windows has no login shell (and no chsh). Compare with
+// the shell dotfiles runs in (MSYS2, Git Bash), which sets SHELL.
+func checkShellWindows(d *doctor, cfg UserConfig) {
+	sh := os.Getenv("SHELL")
+	if sh == "" {
+		d.warn("", "SHELL is not set: run dotfiles from the %s of MSYS2 or Git Bash, which reads the files dotfiles writes", cfg.Shell)
+		return
+	}
+	if name := strings.TrimSuffix(path.Base(filepath.ToSlash(sh)), ".exe"); name != cfg.Shell {
+		d.warn("set shell = \""+name+"\" in ~/.config/dotfiles/config.toml",
+			"you run %s, but the config says shell = %q", sh, cfg.Shell)
+		return
+	}
+	d.ok("shell is %s", sh)
+}
+
+// checkWindowsHome: dotfiles writes below the Windows home (%USERPROFILE%).
+// MSYS2 starts bash with HOME=/home/<user> by default, which then never
+// reads those files.
+func checkWindowsHome(d *doctor, homeDir string) {
+	if runtime.GOOS != "windows" {
+		return
+	}
+	home := os.Getenv("HOME")
+	if home == "" {
+		return
+	}
+	if strings.HasPrefix(home, "/") {
+		// Not converted by MSYS2 (e.g. /home/me): ask cygpath.
+		out, err := exec.Command("cygpath", "-w", home).Output()
+		if err != nil {
+			return
+		}
+		home = strings.TrimSpace(string(out))
+	}
+	if samePath(home, homeDir) {
+		d.ok("HOME is %s, where dotfiles writes", homeDir)
+		return
+	}
+	d.warn("MSYS2: put \"db_home: windows\" into /etc/nsswitch.conf, then open a new terminal\n"+
+		"or: setx HOME \""+homeDir+"\"",
+		"HOME is %s, but dotfiles writes to %s: your shell does not read the files dotfiles writes", home, homeDir)
+}
+
+// samePath compares Windows paths: case-insensitive, / or \.
+func samePath(a, b string) bool {
+	clean := func(p string) string {
+		return strings.TrimRight(strings.ToLower(strings.ReplaceAll(p, `\`, "/")), "/")
+	}
+	return clean(a) == clean(b)
+}
+
 func installHint(pkg string) string {
 	if runtime.GOOS == "darwin" {
 		return "brew install " + pkg
+	}
+	if runtime.GOOS == "windows" {
+		if _, err := exec.LookPath("pacman"); err == nil {
+			return "pacman -S " + pkg + "   (MSYS2)"
+		}
+		return "install " + pkg
 	}
 	switch {
 	case fileExists("/usr/bin/apt-get"):
@@ -168,7 +232,11 @@ func fileExists(path string) bool {
 
 func checkMise(d *doctor) {
 	if _, err := exec.LookPath("mise"); err != nil {
-		d.warn("curl https://mise.run | sh\ndotfiles apply", "mise is not installed")
+		fix := "curl https://mise.run | sh\ndotfiles apply"
+		if runtime.GOOS == "windows" {
+			fix = "winget install jdx.mise\ndotfiles apply"
+		}
+		d.warn(fix, "mise is not installed")
 		return
 	}
 	tools, err := baseMiseTools()

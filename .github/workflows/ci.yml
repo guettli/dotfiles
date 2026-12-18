@@ -38,6 +38,15 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test -v -run "Windows|Junction|VolumeDir|RunningProgram|InstalledByMise" ./...
+      # doctor runs through on Windows and gives no Unix-only advice.
+      - name: doctor
+        shell: bash
+        run: |
+          go build -o dotfiles.exe .
+          ./dotfiles.exe init --name "CI User" --email ci@example.com --shell bash
+          ./dotfiles.exe doctor | tee doctor.log || true
+          grep -q "dotfiles" doctor.log
+          if grep -E "chsh|apt-get|dnf|brew " doctor.log; then exit 1; fi
 
   e2e:
     # Install on a fresh machine like a new coworker would.
