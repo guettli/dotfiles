@@ -55,6 +55,8 @@ jobs:
           HOME=/tmp/otherhome ./dotfiles.exe doctor >doctor2.log 2>&1 || true
           cat doctor2.log
           grep -q "but dotfiles writes to" doctor2.log
+          # Git Bash inherits the Windows PATH: no MSYS2 PATH advice.
+          if grep MSYS2_PATH_TYPE doctor.log; then exit 1; fi
 
   e2e:
     # Install on a fresh machine like a new coworker would.

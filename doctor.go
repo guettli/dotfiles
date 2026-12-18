@@ -268,7 +268,7 @@ func checkMise(d *doctor) {
 		fix := "curl https://mise.run | sh\ndotfiles apply"
 		if runtime.GOOS == "windows" {
 			fix = "winget install jdx.mise\ndotfiles apply"
-			if os.Getenv("MSYSTEM") != "" {
+			if _, err := exec.LookPath("pacman"); err == nil { // MSYS2, not Git Bash
 				// MSYS2 does not inherit the Windows PATH by default, so it
 				// would not find the program winget installs.
 				fix = "winget install jdx.mise\n" +
