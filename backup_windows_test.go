@@ -29,7 +29,10 @@ func TestResolveProgramThroughJunction(t *testing.T) {
 	if out, err := exec.Command("cmd", "/c", "mklink", "/J", latest, filepath.Join(installs, "1.0.0")).CombinedOutput(); err != nil {
 		t.Fatalf("mklink /J: %v\n%s", err, out)
 	}
-	exe := resolveProgram(filepath.Join(latest, "bin", "dotfiles.exe"))
+	path := filepath.Join(latest, "bin", "dotfiles.exe")
+	_, err := filepath.EvalSymlinks(path)
+	t.Logf("EvalSymlinks through the junction: %v", err)
+	exe := resolveProgram(path)
 	if _, err := os.Stat(exe); err != nil {
 		t.Error(err)
 	}
