@@ -81,6 +81,58 @@ jobs:
       # The PR's head commit: mise installs it with Go from GitHub.
       - run: DOTFILES_REF="${{ github.event.pull_request.head.sha || github.sha }}" sh test/e2e.sh
 
+  e2e-windows:
+    # Coworkers on native Windows: the README install in Git Bash and in
+    # MSYS2 UCRT64, on a fresh windows-latest runner.
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [git-bash, msys2]
+    runs-on: windows-latest
+    timeout-minutes: 30
+    env:
+      MISE_GITHUB_TOKEN: ${{ github.token }}
+      GH_TOKEN: ${{ github.token }}
+      DOTFILES_REF: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Install mise.exe onto the Windows PATH (like winget does)
+        shell: pwsh
+        run: |
+          gh release download --repo jdx/mise --pattern '*-windows-x64.zip' --dir $env:RUNNER_TEMP
+          Expand-Archive (Get-ChildItem $env:RUNNER_TEMP\mise-*-windows-x64.zip) -DestinationPath C:\mise
+          "C:\mise\mise\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - name: e2e (Git Bash)
+        if: matrix.shell == 'git-bash'
+        shell: bash
+        run: E2E_SHELL=bash sh test/e2e.sh
+      - if: matrix.shell == 'msys2'
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: bash-completion
+      - name: MSYS2 default HOME (/home/<user>), doctor reports it
+        if: matrix.shell == 'msys2'
+        shell: msys2 {0}
+        run: |
+          set -eux
+          mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
+          mise exec -- dotfiles init --name "CI User" --email ci@example.com --shell bash
+          mise exec -- dotfiles doctor >doctor.log 2>&1 || true
+          cat doctor.log
+          grep -q "but dotfiles writes to" doctor.log
+          grep -q "db_home: windows" doctor.log
+          rm "$(cygpath -u "$USERPROFILE")/.config/dotfiles/config.toml"
+          # The fix doctor suggests; the next step is a new shell.
+          sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
+      - name: e2e (MSYS2, HOME is the Windows home)
+        if: matrix.shell == 'msys2'
+        shell: msys2 {0}
+        run: |
+          test "$(cygpath -w "$HOME")" = "$USERPROFILE"
+          E2E_SHELL=bash sh test/e2e.sh
+
   e2e-macos:
     # Coworkers with a Mac: a fresh home on a real macOS (bash 3.2, BSD tools,
     # no getent). zsh chosen explicitly; "detect" lets init pick the shell from

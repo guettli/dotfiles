@@ -1,7 +1,7 @@
 #!/bin/sh
 # End to end test on a fresh machine (CI runs it in Ubuntu and Fedora
-# containers and on macOS). It installs like the README says: mise first,
-# then dotfiles with `mise use -g go go:github.com/guettli/dotfiles@<ref>`.
+# containers, on macOS, and on Windows in Git Bash and MSYS2). It installs
+# like the README says: mise first, then dotfiles with `mise use -g go go:github.com/guettli/dotfiles@<ref>`.
 # DOTFILES_REF: the commit to install (it must be pushed to GitHub).
 # E2E_SHELL: bash or zsh, passed to init; unset: init detects the shell from
 # the login shell, which must then be bash (root in a container, the macOS
@@ -16,7 +16,18 @@ cd "$(dirname "$0")/.."
 printf '# my old rc file\nalias old=yes\n' >"$rc"
 
 # Fresh install, non-interactive: mise, then dotfiles.
-curl -fsSL https://mise.run | sh
+case "$(uname -s)" in
+MINGW* | MSYS*)
+    # mise.run has no Windows build: CI installs mise.exe first (like winget).
+    windows=1
+    mise_data="$(cygpath -u "$LOCALAPPDATA")/mise"
+    ;;
+*)
+    windows=
+    mise_data="$HOME/.local/share/mise"
+    curl -fsSL https://mise.run | sh
+    ;;
+esac
 export PATH="$HOME/.local/bin:$PATH"
 mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
 set -- --name "CI User" --email ci@example.com
@@ -24,13 +35,18 @@ if [ -n "${E2E_SHELL:-}" ]; then set -- "$@" --shell "$E2E_SHELL"; fi
 mise exec -- dotfiles init "$@" </dev/null
 mise exec -- dotfiles apply </dev/null
 # Like a new terminal, where the shell config activates mise.
-export PATH="$HOME/.local/share/mise/shims:$PATH"
+export PATH="$mise_data/shims:$PATH"
 
 grep -q "shell = \"$sh\"" "$HOME/.config/dotfiles/config.toml"
 # bash is always configured; zsh only when chosen.
 test -e "$HOME/.bashrc"
 if [ "$sh" = bash ]; then test ! -e "$HOME/.zshrc"; fi
-grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
+if [ -n "$windows" ]; then
+    # The drive is a directory of the backup: C:\Users\me -> backup\C\Users\me.
+    grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup/$(cygpath -m "$rc" | sed 's/://')"
+else
+    grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
+fi
 
 # The new interactive shell has the tools (eza has no macOS builds).
 tools="dotfiles starship atuin zoxide fzf bat micro rg fd lazygit tldr prek"
@@ -54,6 +70,7 @@ test "$(git config user.email)" = ci@example.com
 # Installed with mise: doctor has nothing to say about how ...
 if dotfiles doctor | grep 'install.sh'; then exit 1; fi
 # ... but reports a program left over from the former install.sh.
+mkdir -p "$HOME/.local/bin"
 cp "$(mise which dotfiles)" "$HOME/.local/bin/dotfiles"
 dotfiles doctor | grep -q 'left over from the former install.sh'
 rm "$HOME/.local/bin/dotfiles"

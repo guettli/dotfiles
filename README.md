@@ -141,7 +141,7 @@ email = "you@your-company.com"
 | [ripgrep](https://github.com/BurntSushi/ripgrep), [fd](https://github.com/sharkdp/fd) | Search text and files |
 | [tealdeer](https://github.com/tealdeer-rs/tealdeer) | `tldr <command>`: short examples |
 | [prek](https://github.com/j178/prek) | Runs `.pre-commit-config.yaml` hooks on commit |
-| [tmux](https://github.com/tmux/tmux) | Terminal multiplexer |
+| [tmux](https://github.com/tmux/tmux) | Terminal multiplexer (not on Windows) |
 
 The base tools are declared in [`templates/mise/dotfiles.toml`](templates/mise/dotfiles.toml),
 which `apply` deploys to `~/.config/mise/conf.d/dotfiles.toml` before it runs `mise install`.

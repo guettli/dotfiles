@@ -141,8 +141,8 @@ func checkShell(d *doctor, cfg UserConfig) {
 	}
 	// None exists. On Linux and macOS, /etc/profile or the terminal loads
 	// ~/.bashrc; MSYS2's /etc/profile does not, and its terminals are login
-	// shells.
-	if runtime.GOOS == "windows" {
+	// shells. (Git Bash creates a ~/.bash_profile itself.)
+	if _, err := exec.LookPath("pacman"); err == nil && runtime.GOOS == "windows" {
 		d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' > ~/.bash_profile",
 			"there is no ~/.bash_profile, so the login shells of MSYS2 terminals do not load ~/.bashrc")
 	}
