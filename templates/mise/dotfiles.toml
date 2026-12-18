@@ -12,7 +12,7 @@ atuin = { version = "18.24.8", os = ["linux", "macos/arm64", "windows/x64"] }
 direnv = "2.38.2"
 # tmux has no Windows builds.
 tmux = { version = "3.8", os = ["linux", "macos"] }
-ripgrep = "15.2.0"
+ripgrep = "16.0.0"
 fd = "10.5.2"
 fzf = "0.75.0"
 bat = "0.26.1"
