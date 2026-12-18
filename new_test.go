@@ -611,6 +611,13 @@ func TestBaseToolsMacOS(t *testing.T) {
 	if len(mac) != len(linux)-1 || slices.ContainsFunc(mac, func(m miseTool) bool { return m.Name == "eza" }) {
 		t.Errorf("macOS tools: %v", mac)
 	}
+	win, err := parseMiseTools(data, "windows")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(win) != len(linux)-2 || slices.ContainsFunc(win, func(m miseTool) bool { return m.Name == "eza" || m.Name == "tmux" }) {
+		t.Errorf("Windows tools: %v", win)
+	}
 }
 
 func TestMigrateLegacyMiseGlobals(t *testing.T) {

@@ -126,6 +126,34 @@ func ensureUserGitconfig(path, command string) error {
 	return nil
 }
 
+// bashProfile makes login shells load ~/.bashrc.
+const bashProfile = `# Created by dotfiles: login shells (MSYS2 and Git Bash terminals) read this
+# file instead of ~/.bashrc. It is yours; dotfiles does not change it again.
+[ -f ~/.bashrc ] && . ~/.bashrc
+`
+
+// ensureBashProfile creates ~/.bash_profile when bash has no login file at
+// all. MSYS2 terminals start login shells, and MSYS2's /etc/profile does not
+// load ~/.bashrc: without this file they miss the whole setup. An existing
+// login file is the user's (doctor checks that it loads ~/.bashrc).
+func ensureBashProfile(homeDir, command string) error {
+	for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
+		if _, err := os.Lstat(filepath.Join(homeDir, name)); err == nil {
+			return nil
+		}
+	}
+	path := filepath.Join(homeDir, ".bash_profile")
+	if command == "diff" {
+		fmt.Printf("   would create %s (loads ~/.bashrc in login shells)\n", path)
+		return nil
+	}
+	if err := writeFileAtomic(path, []byte(bashProfile), 0644); err != nil {
+		return err
+	}
+	fmt.Printf("✅ Created %s: login shells load ~/.bashrc\n", path)
+	return nil
+}
+
 func removeIfExists(path string) error {
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err
