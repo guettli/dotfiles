@@ -157,7 +157,7 @@ func checkShell(d *doctor, cfg UserConfig) {
 func checkShellWindows(d *doctor, cfg UserConfig) {
 	sh := os.Getenv("SHELL")
 	if sh == "" {
-		d.warn("", "SHELL is not set: run dotfiles from the %s of MSYS2 or Git Bash, which reads the files dotfiles writes", cfg.Shell)
+		// bash does not always export SHELL (Git Bash): nothing to compare.
 		return
 	}
 	if name := strings.TrimSuffix(path.Base(filepath.ToSlash(sh)), ".exe"); name != cfg.Shell {
