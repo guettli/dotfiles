@@ -59,7 +59,9 @@ if [ -n "$windows" ]; then newshell="-lic"; fi
 
 # A second apply changes nothing.
 dotfiles apply </dev/null | tee "$HOME/apply2.log"
-if grep -q '✅ Applied' "$HOME/apply2.log"; then exit 1; fi
+# (Generated completions may come only now: the first kubectl start can take
+# longer than apply waits, e.g. on a fresh Windows runner.)
+if grep '✅ Applied' "$HOME/apply2.log" | grep -v completions; then exit 1; fi
 
 # An installer appends to the rc file: apply moves it to ~/.<shell>rc.local.
 echo 'export FROM_INSTALLER=1' >>"$rc"
