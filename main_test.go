@@ -249,10 +249,3 @@ func TestRunningProgram(t *testing.T) {
 		t.Error(err)
 	}
 }
-
-func TestInstalledByMiseWindowsPath(t *testing.T) {
-	exe := `C:\Users\me\AppData\Local\mise\installs\go-github-com-guettli-dotfiles\latest\bin\dotfiles.exe`
-	if runtime.GOOS == "windows" && !installedByMise(exe) {
-		t.Errorf("installedByMise(%q) = false", exe)
-	}
-}

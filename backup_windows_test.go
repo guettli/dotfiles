@@ -1,10 +1,46 @@
 package main
 
-import "testing"
+import (
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+)
 
 func TestBackupPathWindowsDrive(t *testing.T) {
 	got := backupPath(`C:\Users\me\.local\state\dotfiles\installed_cache`, `C:\Users\me\.bashrc`)
 	if want := `C:\Users\me\.local\state\dotfiles\backup\C\Users\me\.bashrc`; got != want {
 		t.Errorf("backupPath = %q, want %q", got, want)
+	}
+}
+
+// mise links installs/<tool>/latest as a directory junction, which
+// EvalSymlinks can't resolve (see resolveProgram).
+func TestResolveProgramThroughJunction(t *testing.T) {
+	installs := filepath.Join(t.TempDir(), "mise", "installs", "go-github-com-guettli-dotfiles")
+	bin := filepath.Join(installs, "1.0.0", "bin")
+	if err := os.MkdirAll(bin, 0755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(bin, "dotfiles.exe"), nil, 0755); err != nil {
+		t.Fatal(err)
+	}
+	latest := filepath.Join(installs, "latest")
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", latest, filepath.Join(installs, "1.0.0")).CombinedOutput(); err != nil {
+		t.Fatalf("mklink /J: %v\n%s", err, out)
+	}
+	exe := resolveProgram(filepath.Join(latest, "bin", "dotfiles.exe"))
+	if _, err := os.Stat(exe); err != nil {
+		t.Error(err)
+	}
+	if !installedByMise(exe) {
+		t.Errorf("installedByMise(%q) = false", exe)
+	}
+}
+
+func TestInstalledByMiseWindowsPath(t *testing.T) {
+	exe := `C:\Users\me\AppData\Local\mise\installs\go-github-com-guettli-dotfiles\latest\bin\dotfiles.exe`
+	if !installedByMise(exe) {
+		t.Errorf("installedByMise(%q) = false", exe)
 	}
 }
