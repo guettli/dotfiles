@@ -48,10 +48,14 @@ else
     grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
 fi
 
-# The new interactive shell has the tools (eza has no macOS builds).
+# The new interactive shell has the tools (eza has no macOS builds), from
+# mise's activation (installs/), not only from the shims on this PATH.
 tools="dotfiles starship atuin zoxide fzf bat micro rg fd lazygit tldr prek"
 if [ "$(uname)" = Linux ]; then tools="$tools eza"; fi
-"$sh" -ic "command -v $tools && type z && alias ll" </dev/null
+newshell="-ic"
+# Windows terminals (MSYS2, Git Bash) start login shells: ~/.bash_profile.
+if [ -n "$windows" ]; then newshell="-lic"; fi
+"$sh" "$newshell" "command -v $tools && type z && alias ll && command -v starship | grep -q /installs/" </dev/null
 
 # A second apply changes nothing.
 dotfiles apply </dev/null | tee "$HOME/apply2.log"
@@ -62,7 +66,7 @@ echo 'export FROM_INSTALLER=1' >>"$rc"
 dotfiles apply </dev/null
 grep -q FROM_INSTALLER "$rc.local"
 if grep -q FROM_INSTALLER "$rc"; then exit 1; fi
-test "$("$sh" -ic 'echo $FROM_INSTALLER' </dev/null 2>/dev/null | tail -n1)" = 1
+test "$("$sh" "$newshell" 'echo $FROM_INSTALLER' </dev/null 2>/dev/null | tail -n1)" = 1
 
 # git uses the configured identity.
 test "$(git config user.email)" = ci@example.com

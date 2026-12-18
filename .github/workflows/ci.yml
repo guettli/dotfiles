@@ -92,15 +92,18 @@ jobs:
     timeout-minutes: 30
     env:
       MISE_GITHUB_TOKEN: ${{ github.token }}
-      GH_TOKEN: ${{ github.token }}
       DOTFILES_REF: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The latest mise on purpose, like `curl https://mise.run | sh` in the
+      # other e2e jobs: a new user gets the latest one too.
       - name: Install mise.exe onto the Windows PATH (like winget does)
         shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release download --repo jdx/mise --pattern '*-windows-x64.zip' --dir $env:RUNNER_TEMP
-          Expand-Archive (Get-ChildItem $env:RUNNER_TEMP\mise-*-windows-x64.zip) -DestinationPath C:\mise
+          Expand-Archive (Get-ChildItem $env:RUNNER_TEMP\mise-*-windows-x64.zip | Select-Object -First 1) -DestinationPath C:\mise
           "C:\mise\mise\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
       - name: e2e (Git Bash)
         if: matrix.shell == 'git-bash'
@@ -112,6 +115,8 @@ jobs:
           msystem: UCRT64
           path-type: inherit
           install: bash-completion
+      # This also installs go and dotfiles with mise: the e2e in the next step
+      # reuses them, so only the Git Bash leg tests a fresh mise install.
       - name: MSYS2 default HOME (/home/<user>), doctor reports it
         if: matrix.shell == 'msys2'
         shell: msys2 {0}
@@ -130,6 +135,7 @@ jobs:
         if: matrix.shell == 'msys2'
         shell: msys2 {0}
         run: |
+          set -eux
           test "$(cygpath -w "$HOME")" = "$USERPROFILE"
           E2E_SHELL=bash sh test/e2e.sh
 

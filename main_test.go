@@ -273,3 +273,25 @@ func TestSamePathWindows(t *testing.T) {
 		t.Error("different paths are the same")
 	}
 }
+
+func TestEnsureBashProfile(t *testing.T) {
+	home := t.TempDir()
+	if err := ensureBashProfile(home, "apply"); err != nil {
+		t.Fatal(err)
+	}
+	if got := readFile(t, filepath.Join(home, ".bash_profile")); !strings.Contains(got, ". ~/.bashrc") {
+		t.Errorf(".bash_profile = %q", got)
+	}
+
+	// An existing login file is the user's.
+	home = t.TempDir()
+	if err := os.WriteFile(filepath.Join(home, ".profile"), []byte("# mine\n"), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := ensureBashProfile(home, "apply"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".bash_profile")); !os.IsNotExist(err) {
+		t.Errorf("created .bash_profile next to .profile: %v", err)
+	}
+}

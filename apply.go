@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"runtime"
 	"runtime/debug"
 	"strings"
 
@@ -192,6 +193,11 @@ func runApplyOrDiff(command string, args []string) int {
 	}
 
 	ensureCompletions(homeDir, userConfig.Shell, command)
+	if runtime.GOOS == "windows" && userConfig.Shell == "bash" {
+		if err := ensureBashProfile(homeDir, command); err != nil {
+			fmt.Printf("⚠️ Could not create ~/.bash_profile: %v\n", err)
+		}
+	}
 
 	// Only once conf.d/dotfiles.toml declares the tools, else they would be
 	// declared nowhere.
