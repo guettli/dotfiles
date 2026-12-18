@@ -249,3 +249,27 @@ func TestRunningProgram(t *testing.T) {
 		t.Error(err)
 	}
 }
+
+func TestWindowsMiseUpdateHint(t *testing.T) {
+	for real, want := range map[string]string{
+		`C:\Users\me\AppData\Local\Microsoft\WinGet\Packages\jdx.mise_Microsoft.Winget.Source_8wekyb3d8bbwe\mise\bin\mise.exe`: "winget upgrade jdx.mise",
+		`C:\Users\me\scoop\apps\mise\current\bin\mise.exe`:                                                                     "scoop update mise",
+		`C:\ProgramData\chocolatey\bin\mise.exe`:                                                                               "choco upgrade mise",
+		`C:\ProgramData\scoop\shims\mise.exe`:                                                                                  "scoop update -g mise",
+		`C:\msys64\home\me\.local\bin\mise.exe`:                                                                                "mise self-update",
+		`C:\Users\me\.local\bin\mise.exe`:                                                                                      "mise self-update",
+	} {
+		if got := windowsMiseUpdateHint(real); got != want {
+			t.Errorf("windowsMiseUpdateHint(%q) = %q, want %q", real, got, want)
+		}
+	}
+}
+
+func TestSamePathWindows(t *testing.T) {
+	if !samePath(`C:\Users\Me`, `c:/users/me/`) {
+		t.Error("same path not recognized")
+	}
+	if samePath(`C:\msys64\home\me`, `C:\Users\me`) {
+		t.Error("different paths are the same")
+	}
+}

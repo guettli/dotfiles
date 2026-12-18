@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -178,7 +179,8 @@ func validateKept(kept []byte) error {
 // the managed settings (identity, org emails, hooks).
 func checkXDGConfigHome(homeDir string) error {
 	x := os.Getenv("XDG_CONFIG_HOME")
-	if x == "" || filepath.Clean(x) == filepath.Join(homeDir, ".config") {
+	want := filepath.Join(homeDir, ".config")
+	if x == "" || filepath.Clean(x) == want || (runtime.GOOS == "windows" && samePath(x, want)) {
 		return nil
 	}
 	return fmt.Errorf("XDG_CONFIG_HOME is %s: git would read $XDG_CONFIG_HOME/git/config, but dotfiles writes ~/.config/git/config. "+

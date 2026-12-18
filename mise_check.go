@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 )
 
@@ -71,10 +72,15 @@ type misePath struct{ path, real string }
 func misesOnPath() []misePath {
 	var found []misePath
 	seen := map[string]bool{}
+	name, needExecBit := "mise", true
+	if runtime.GOOS == "windows" {
+		// No execute bit on Windows; the program has the .exe suffix.
+		name, needExecBit = "mise.exe", false
+	}
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
-		p := filepath.Join(dir, "mise")
+		p := filepath.Join(dir, name)
 		info, err := os.Stat(p)
-		if err != nil || info.IsDir() || info.Mode()&0111 == 0 {
+		if err != nil || info.IsDir() || (needExecBit && info.Mode()&0111 == 0) {
 			continue
 		}
 		real, err := filepath.EvalSymlinks(p)
@@ -92,6 +98,9 @@ func misesOnPath() []misePath {
 // miseUpdateHint says how to update the mise found at path (as on PATH) which
 // resolves to real, by how it was installed.
 func miseUpdateHint(path, real string) string {
+	if runtime.GOOS == "windows" {
+		return windowsMiseUpdateHint(real)
+	}
 	_, aptErr := exec.LookPath("apt-get")
 	_, dnfErr := exec.LookPath("dnf")
 	switch {
@@ -110,6 +119,24 @@ func miseUpdateHint(path, real string) string {
 		return "sudo dnf upgrade mise"
 	case strings.HasPrefix(real, "/usr/") && !strings.HasPrefix(real, "/usr/local/"):
 		return "update the mise package with your system's package manager"
+	default:
+		return "mise self-update"
+	}
+}
+
+// windowsMiseUpdateHint says how to update the mise.exe at real, by the
+// package manager whose directory it is in.
+func windowsMiseUpdateHint(real string) string {
+	p := strings.ToLower(strings.ReplaceAll(real, `\`, "/"))
+	switch {
+	case strings.Contains(p, "/winget/"):
+		return "winget upgrade jdx.mise"
+	case strings.Contains(p, "programdata/scoop/"):
+		return "scoop update -g mise"
+	case strings.Contains(p, "/scoop/"):
+		return "scoop update mise"
+	case strings.Contains(p, "/chocolatey/"):
+		return "choco upgrade mise"
 	default:
 		return "mise self-update"
 	}

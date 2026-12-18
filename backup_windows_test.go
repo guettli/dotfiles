@@ -47,3 +47,15 @@ func TestInstalledByMiseWindowsPath(t *testing.T) {
 		t.Errorf("installedByMise(%q) = false", exe)
 	}
 }
+
+func TestMisesOnPathWindows(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "mise.exe"), nil, 0644); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", dir)
+	got := misesOnPath()
+	if len(got) != 1 || got[0].path != filepath.Join(dir, "mise.exe") {
+		t.Errorf("misesOnPath() = %v", got)
+	}
+}
