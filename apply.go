@@ -367,10 +367,7 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 	// No tmux on Windows (templates/mise/dotfiles.toml installs it only on
 	// Linux and macOS), so no config for it either.
 	if runtime.GOOS != "windows" {
-		configs = append(configs, Config{
-			Source:      "templates/tmux/tmux.conf",
-			Destination: filepath.Join(homeDir, ".tmux.conf"),
-		})
+		configs = append(configs, tmuxConfig(homeDir))
 	}
 	if userConfig.Shell == "zsh" {
 		configs = append(configs,
@@ -397,6 +394,13 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 		})
 	}
 	return configs
+}
+
+func tmuxConfig(homeDir string) Config {
+	return Config{
+		Source:      "templates/tmux/tmux.conf",
+		Destination: filepath.Join(homeDir, ".tmux.conf"),
+	}
 }
 
 // tildePath shortens a path below the home directory to ~/...

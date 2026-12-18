@@ -74,11 +74,17 @@ var pseudoVersion = regexp.MustCompile(`[-.]\d{14}-[0-9a-f]{12}(\+[0-9A-Za-z.-]+
 
 // isNewer reports whether latest is a newer release than current. A current
 // version which is not a release (dev build, go run, a commit installed with
-// `@<sha>`) is never outdated: it was chosen on purpose.
+// `@<sha>`, a build with local changes: +dirty) is never outdated: it was
+// chosen on purpose.
 func isNewer(latest, current string) bool {
-	if pseudoVersion.MatchString(current) {
+	if pseudoVersion.MatchString(current) || strings.Contains(current, "+") {
 		return false
 	}
+	return semverNewer(latest, current)
+}
+
+// semverNewer compares the version numbers only (suffixes are ignored).
+func semverNewer(latest, current string) bool {
 	l, ok1 := parseSemver(latest)
 	c, ok2 := parseSemver(current)
 	if !ok1 || !ok2 {
@@ -128,7 +134,8 @@ func runUpdate(args []string) int {
 		return 1
 	}
 	current := getVersion()
-	if !isNewer(latest, current) && current != "dev" && !pseudoVersion.MatchString(current) {
+	// A commit build is only replaced by a newer release, never downgraded.
+	if !semverNewer(latest, current) && current != "dev" {
 		fmt.Printf("✅ dotfiles %s is the newest version.\n", current)
 	} else {
 		fmt.Printf("⬇️  Updating dotfiles %s -> %s\n", current, latest)
