@@ -239,3 +239,13 @@ func TestLegacyInstallHint(t *testing.T) {
 		t.Errorf("running the old program: got %q, %q", p, fix)
 	}
 }
+
+func TestRunningProgram(t *testing.T) {
+	exe, err := runningProgram()
+	if err != nil || !filepath.IsAbs(exe) {
+		t.Fatalf("runningProgram() = %q, %v", exe, err)
+	}
+	if _, err := os.Stat(exe); err != nil {
+		t.Error(err)
+	}
+}

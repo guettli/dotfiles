@@ -89,10 +89,7 @@ func runUpdate(args []string) int {
 		return 2
 	}
 
-	exe, err := os.Executable()
-	if err == nil {
-		exe, err = filepath.EvalSymlinks(exe)
-	}
+	exe, err := runningProgram()
 	if err != nil {
 		fmt.Printf("❌ cannot find the running program: %v\n", err)
 		return 1
@@ -104,6 +101,15 @@ func runUpdate(args []string) int {
 	}
 	if installedByMise(exe) {
 		return updateWithMise(*noApply)
+	}
+	if runtime.GOOS == "windows" {
+		// No Windows release archives, and Windows can't replace a running
+		// program.
+		fmt.Printf("dotfiles (%s) was not installed with mise. Install it with mise, it updates it:\n", exe)
+		fmt.Printf("    mise use -g go %s\n", dotfilesMiseTool)
+		fmt.Println("Or, if you installed it with `go install`, run that again:")
+		fmt.Println("    go install github.com/guettli/dotfiles@latest")
+		return 1
 	}
 
 	latest, err := latestVersion()
@@ -127,6 +133,29 @@ func runUpdate(args []string) int {
 	}
 	// Apply with the new program, so the new templates are used.
 	return runCmd(exe, "apply")
+}
+
+// runningProgram is the path of this program, see resolveProgram.
+func runningProgram() (string, error) {
+	exe, err := os.Executable()
+	if err != nil {
+		return "", err
+	}
+	return resolveProgram(exe), nil
+}
+
+// resolveProgram resolves the symlinks in exe when possible.
+//
+// On Windows, mise links installs/<tool>/latest as a directory junction.
+// Since Go 1.23 a junction is neither ModeDir nor ModeSymlink, so
+// EvalSymlinks stops at it with syscall.ENOTDIR (ERROR_PATH_NOT_FOUND, "The
+// system cannot find the path specified"). The unresolved path is good enough
+// then: it still shows whether mise installed the program.
+func resolveProgram(exe string) string {
+	if real, err := filepath.EvalSymlinks(exe); err == nil {
+		return real
+	}
+	return exe
 }
 
 // dotfilesMiseTool is the mise tool name of the recommended install
