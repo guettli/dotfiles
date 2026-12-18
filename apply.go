@@ -333,10 +333,6 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 			Destination: filepath.Join(homeDir, ".config", "tealdeer", "config.toml"),
 		},
 		{
-			Source:      "templates/tmux/tmux.conf",
-			Destination: filepath.Join(homeDir, ".tmux.conf"),
-		},
-		{
 			Source:      "templates/ripgrep/ripgreprc",
 			Destination: filepath.Join(homeDir, ".config", "ripgrep", "ripgreprc"),
 			NoHeader:    true,
@@ -367,6 +363,14 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 			Destination: filepath.Join(homeDir, ".config", "git", "hooks", "pre-commit"),
 			Mode:        0755,
 		},
+	}
+	// No tmux on Windows (templates/mise/dotfiles.toml installs it only on
+	// Linux and macOS), so no config for it either.
+	if runtime.GOOS != "windows" {
+		configs = append(configs, Config{
+			Source:      "templates/tmux/tmux.conf",
+			Destination: filepath.Join(homeDir, ".tmux.conf"),
+		})
 	}
 	if userConfig.Shell == "zsh" {
 		configs = append(configs,

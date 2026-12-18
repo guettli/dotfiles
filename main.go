@@ -341,20 +341,34 @@ func miseToolInstalled(tool miseTool) bool {
 	if err != nil {
 		return false
 	}
-	var entries []struct {
-		Version   string `json:"version"`
-		Installed bool   `json:"installed"`
-		Active    bool   `json:"active"`
-		Source    struct {
-			Path string `json:"path"`
-		} `json:"source"`
-	}
+	var entries []miseLsEntry
 	if err := json.Unmarshal(out, &entries); err != nil {
 		return false
 	}
 	ours := filepath.Join(home, ".config", "mise", "conf.d", "dotfiles.toml")
+	return toolInstalled(entries, tool, ours)
+}
+
+func isOurs(path, ours string) bool {
+	return filepath.Clean(path) == ours || (runtime.GOOS == "windows" && samePath(path, ours))
+}
+
+// miseLsEntry is one entry of `mise ls <tool> -J`.
+type miseLsEntry struct {
+	Version   string `json:"version"`
+	Installed bool   `json:"installed"`
+	Active    bool   `json:"active"`
+	Source    struct {
+		Path string `json:"path"`
+	} `json:"source"`
+}
+
+// toolInstalled is miseToolInstalled for the parsed `mise ls` output; ours is
+// the path of dotfiles' own mise config. On Windows the paths are compared
+// with samePath: mise may write them with other slashes or case.
+func toolInstalled(entries []miseLsEntry, tool miseTool, ours string) bool {
 	for _, e := range entries {
-		if e.Active && e.Source.Path != "" && e.Source.Path != ours {
+		if e.Active && e.Source.Path != "" && !isOurs(e.Source.Path, ours) {
 			return e.Installed
 		}
 	}

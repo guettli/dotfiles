@@ -44,6 +44,8 @@ if [ "$sh" = bash ]; then test ! -e "$HOME/.zshrc"; fi
 if [ -n "$windows" ]; then
     # The drive is a directory of the backup: C:\Users\me -> backup\C\Users\me.
     grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup/$(cygpath -m "$rc" | sed 's/://')"
+    # No tmux on Windows, so no config for it.
+    test ! -e "$HOME/.tmux.conf"
 else
     grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
 fi
@@ -62,6 +64,12 @@ dotfiles apply </dev/null | tee "$HOME/apply2.log"
 # (Generated completions may come only now: the first kubectl start can take
 # longer than apply waits, e.g. on a fresh Windows runner.)
 if grep '✅ Applied' "$HOME/apply2.log" | grep -v completions; then exit 1; fi
+
+# The "tools installed" check recognizes dotfiles' own mise config in the
+# path mise reports (on Windows with other slashes or case). With mise's go,
+# but not in this directory: the repo's mise.toml is not trusted.
+go=$(cd "$HOME" && mise which go)
+DOTFILES_LIVE_MISE=1 "$go" test -count=1 -v -run 'TestMiseSourcePathLive$' .
 
 # An installer appends to the rc file: apply moves it to ~/.<shell>rc.local.
 echo 'export FROM_INSTALLER=1' >>"$rc"
