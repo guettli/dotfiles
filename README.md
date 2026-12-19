@@ -77,7 +77,7 @@ docker run --rm -it ubuntu:24.04 bash -c \
 | `dotfiles apply` | Install the tools and write the config files |
 | `dotfiles doctor` | Check the setup and show how to fix problems |
 | `dotfiles tips` | Show what the new shell can do |
-| `dotfiles update` | Update dotfiles itself (with `mise upgrade` when mise installed it), then apply |
+| `dotfiles update` | Update dotfiles itself (with mise when mise installed it), then apply. Use it instead of `mise upgrade`, which waits a day for new releases (mise's `minimum_release_age`) |
 | `dotfiles uninstall` | Remove the managed files and restore the ones from before |
 
 ## Your own changes
