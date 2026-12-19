@@ -180,13 +180,14 @@ func bashCompletionInstalled() bool {
 
 // checkShellWindows: Windows has no login shell (and no chsh).
 func checkShellWindows(d *doctor, cfg UserConfig) {
-	shellPath, err := exec.LookPath(cfg.Shell)
-	if err != nil {
-		d.warn(installHint(cfg.Shell), "%s is not installed", cfg.Shell)
+	// From PowerShell, bash may not be on the PATH (Git for Windows only adds
+	// Git\cmd), or it is WSL's: neither says anything about Git Bash.
+	if windowsNativeShell() {
+		d.ok("%s", windowsNativeShellNote)
 		return
 	}
-	if windowsNativeShell() {
-		d.ok("%s is %s. %s", cfg.Shell, shellPath, windowsNativeShellNote)
+	if _, err := exec.LookPath(cfg.Shell); err != nil {
+		d.warn(installHint(cfg.Shell), "%s is not installed", cfg.Shell)
 		return
 	}
 	// SHELL is the default shell of MSYS2 or Git Bash, when bash exports it.
@@ -228,11 +229,17 @@ func wrongWindowsHome(homeDir string) string {
 	return home
 }
 
+// windowsHomeFix: the db_home setting exists only in MSYS2 (pacman); Git Bash
+// gets another HOME e.g. from HOMEDRIVE/HOMEPATH, setx HOME fixes both.
 func windowsHomeFix(homeDir string) string {
+	setx := "setx HOME \"" + homeDir + "\""
+	copyOld := "Copy what you need from the old HOME (.ssh, .bash_history, ...) to " + homeDir + "."
+	if _, err := exec.LookPath("pacman"); err != nil {
+		return "Make the Windows home your HOME, then open a new terminal:\n    " + setx + "\n" + copyOld
+	}
 	return "MSYS2: make the Windows home your HOME, then open a new terminal:\n" +
 		"    sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf\n" +
-		"or: setx HOME \"" + homeDir + "\"\n" +
-		"Copy what you need from the old HOME (.ssh, .bash_history, ...) to " + homeDir + "."
+		"or: " + setx + "\n" + copyOld
 }
 
 // windowsNativeShell reports whether dotfiles runs in PowerShell or cmd, not
