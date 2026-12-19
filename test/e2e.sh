@@ -95,4 +95,6 @@ dotfiles uninstall --yes
 grep -q 'alias old=yes' "$rc"
 test ! -e "$HOME/.config/shell/common.sh"
 test ! -e "$HOME/.config/git/config"
+# ... and the ~/.bash_profile apply created on Windows.
+if [ -n "$windows" ]; then test ! -e "$HOME/.bash_profile"; fi
 echo "e2e OK"

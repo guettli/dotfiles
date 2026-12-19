@@ -232,6 +232,14 @@ func runApplyOrDiff(command string, args []string) int {
 	}
 	fmt.Println("🎉 Apply complete!")
 	fmt.Println()
+	if home := wrongWindowsHome(homeDir); home != "" {
+		(&doctor{}).warn(windowsHomeFix(homeDir), "HOME is %s, but dotfiles wrote to %s: your shell won't read the files", home, homeDir)
+		fmt.Println()
+	}
+	if windowsNativeShell() {
+		fmt.Printf("ℹ️  %s.\n", windowsNativeShellNote)
+		fmt.Println()
+	}
 	fmt.Println("Open a new terminal to use it. Then:")
 	fmt.Println("   dotfiles tips     what the new shell can do")
 	fmt.Println("   dotfiles doctor   check the setup")

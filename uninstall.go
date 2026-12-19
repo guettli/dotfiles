@@ -60,6 +60,13 @@ func runUninstall(args []string) int {
 			problems++
 		}
 	}
+	if runtime.GOOS == "windows" {
+		// apply creates it only on Windows.
+		if err := removeBashProfile(homeDir); err != nil {
+			fmt.Printf("❌ %v\n", err)
+			problems++
+		}
+	}
 	// Remove empty directories of the cache, so a later apply starts fresh.
 	removeEmptyDirs(cacheDir)
 
