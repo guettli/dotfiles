@@ -205,7 +205,7 @@ func updateWithMise(noApply bool) int {
 		// cached. Install the release explicitly, which the age limit allows:
 		// a "latest" request resolves to the newest installed version, so mise
 		// uses it from now on (checked on Windows with mise 2026.12).
-		fmt.Printf("⬇️  mise's `latest` doesn't offer dotfiles %s yet (mise waits a day for new releases), installing it explicitly\n", latest)
+		fmt.Printf("⬇️  mise's `latest` doesn't offer dotfiles %s yet (by default mise skips releases younger than a day), installing it explicitly\n", latest)
 		spec := dotfilesMiseTool + "@" + strings.TrimPrefix(latest, "v")
 		if code := runCmd("mise", "install", spec); code != 0 {
 			fmt.Printf("❌ mise install %s failed\n", spec)

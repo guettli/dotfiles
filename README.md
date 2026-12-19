@@ -46,6 +46,9 @@ dotfiles tips     # what the new shell can do
 dotfiles doctor   # check the setup; it prints the command for each problem it finds
 ```
 
+mise installs only releases older than a day, so on the day of a release, `apply` says a
+newer version is available: `dotfiles update` gets it.
+
 On Ubuntu, `sudo apt-get install bash-completion` gives you completion for more commands;
 `dotfiles doctor` tells you if it is missing.
 
@@ -77,7 +80,7 @@ docker run --rm -it ubuntu:24.04 bash -c \
 | `dotfiles apply` | Install the tools and write the config files |
 | `dotfiles doctor` | Check the setup and show how to fix problems |
 | `dotfiles tips` | Show what the new shell can do |
-| `dotfiles update` | Update dotfiles itself (with mise when mise installed it), then apply. Use it instead of `mise upgrade`, which waits a day for new releases (mise's `minimum_release_age`) |
+| `dotfiles update` | Update dotfiles itself (with mise when mise installed it), then apply. Use it instead of `mise upgrade`, which by default skips releases younger than a day (mise's `minimum_release_age`) |
 | `dotfiles uninstall` | Remove the managed files and restore the ones from before |
 
 ## Your own changes
