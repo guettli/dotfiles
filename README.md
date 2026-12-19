@@ -1,6 +1,7 @@
 # dotfiles
 
-A good default shell environment for Linux and macOS, installed with a few commands.
+A good default shell environment for Linux, macOS and Windows (Git Bash, MSYS2), installed with a
+few commands.
 
 You get:
 
@@ -25,7 +26,8 @@ curl https://mise.run | sh
 export PATH="$HOME/.local/bin:$PATH"   # only for this terminal; dotfiles sets it up for new ones
 ```
 
-Other ways (Homebrew, apt, dnf, winget, ...): [mise: Installing](https://mise.jdx.dev/installing-mise.html).
+Other ways (Homebrew, apt, dnf, ...): [mise: Installing](https://mise.jdx.dev/installing-mise.html).
+On Windows, see [Windows](#windows): the `mise.run` script doesn't support Windows.
 
 **2. Install dotfiles:**
 
@@ -59,6 +61,30 @@ On Ubuntu, `sudo apt-get install bash-completion` gives you completion for more 
 mise use -g go go:github.com/guettli/dotfiles
 rm ~/.local/bin/dotfiles
 ```
+
+### Windows
+
+dotfiles sets up bash (and zsh) in Git Bash or [MSYS2](https://www.msys2.org/), not PowerShell
+or cmd. Install git (it comes with Git Bash) and mise in PowerShell:
+
+```powershell
+winget install Git.Git
+winget install jdx.mise
+```
+
+**MSYS2 only:** run these in an MSYS2 terminal. The first lets MSYS2 find the programs winget
+installed. The second makes your Windows home (`C:\Users\<you>`) your HOME, where dotfiles writes.
+Copy what you need from the old HOME (`/home/<you>`: `.ssh`, `.bash_history`, ...) over to it.
+
+```bash
+setx MSYS2_PATH_TYPE inherit
+sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
+```
+
+Then open a new Git Bash or MSYS2 terminal from the Start menu (one started from an old window
+may not see the new settings) and continue with step 2 above. `apply` also writes a
+`~/.bash_profile`, because Git Bash and MSYS2 terminals start login shells. tmux is not
+installed (it has no Windows build).
 
 ### Try it first
 

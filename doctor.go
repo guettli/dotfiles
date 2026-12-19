@@ -297,12 +297,14 @@ func checkMise(d *doctor) {
 	if _, err := exec.LookPath("mise"); err != nil {
 		fix := "curl https://mise.run | sh\ndotfiles apply"
 		if runtime.GOOS == "windows" {
-			fix = "winget install jdx.mise\ndotfiles apply"
+			fix = "winget install jdx.mise   (then open a new terminal from the Start menu)\ndotfiles apply"
 			if _, err := exec.LookPath("pacman"); err == nil { // MSYS2, not Git Bash
 				// MSYS2 does not inherit the Windows PATH by default, so it
-				// would not find the program winget installs.
+				// would not find the program winget installs. /etc/profile
+				// reads MSYS2_PATH_TYPE before ~/.bash_profile, so it must
+				// come from the Windows environment.
 				fix = "winget install jdx.mise\n" +
-					"export MSYS2_PATH_TYPE=inherit   (in ~/.bash_profile, or start MSYS2 with -use-full-path; then open a new terminal)\n" +
+					"setx MSYS2_PATH_TYPE inherit   (MSYS2 then uses the Windows PATH; open a new terminal from the Start menu)\n" +
 					"dotfiles apply"
 			}
 		}
