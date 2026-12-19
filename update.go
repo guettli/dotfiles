@@ -200,11 +200,12 @@ func updateWithMise(noApply bool) int {
 	}
 	latest, latestErr := latestVersion()
 	if latestErr == nil && isNewer(latest, installed) {
-		// mise reads the versions from the Go proxy and caches them, so a
-		// fresh release can take hours to show up in `mise upgrade`. Install
-		// the release explicitly: a "latest" request resolves to the newest
-		// installed version, so mise uses it from now on.
-		fmt.Printf("⬇️  mise does not list dotfiles %s yet, installing it explicitly\n", latest)
+		// mise's `latest` skips releases younger than minimum_release_age
+		// (24 hours by default), and its version list from the Go proxy is
+		// cached. Install the release explicitly, which the age limit allows:
+		// a "latest" request resolves to the newest installed version, so mise
+		// uses it from now on (checked on Windows with mise 2026.12).
+		fmt.Printf("⬇️  mise's `latest` doesn't offer dotfiles %s yet (by default mise skips releases younger than a day), installing it explicitly\n", latest)
 		spec := dotfilesMiseTool + "@" + strings.TrimPrefix(latest, "v")
 		if code := runCmd("mise", "install", spec); code != 0 {
 			fmt.Printf("❌ mise install %s failed\n", spec)
