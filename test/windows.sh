@@ -27,7 +27,7 @@ while [ $# -gt 0 ]; do
     -H) home=$2; shift 2 ;;
     -b) branch=$2; shift 2 ;;
     --ssh) ssh=true; shift ;;
-    -h | --help) sed -n '2,18p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,17p' "$0"; exit 0 ;;
     -) break ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
     *) break ;;
@@ -70,11 +70,27 @@ if [ "$ssh" = true ]; then
 fi
 
 gh run watch "$run" --exit-status >/dev/null 2>&1 && ok=1 || ok=
-# The script's output, without the job/step/timestamp columns.
-gh run view "$run" --log 2>/dev/null | awk -F'\t' '$2 == "script" { sub(/^[^ ]* /, "", $3); print $3 }'
+# The log is ready a little after the run.
+log=
+i=0
+while [ -z "$log" ] && [ $i -lt 10 ]; do
+    i=$((i + 1))
+    log=$(gh run view "$run" --log 2>/dev/null) || sleep 3
+done
+# The script's output is between the markers the workflow prints; each log
+# line is "job<TAB>step<TAB>timestamp text".
+out=$(printf '%s\n' "$log" | awk '
+    { sub(/^[^\t]*\t[^\t]*\t[^ ]* /, "") }
+    $0 == "@@@ windows.sh end" { on = 0 }
+    on { print }
+    $0 == "@@@ windows.sh begin" { on = 1; seen = 1 }')
+printf '%s\n' "$out"
 if [ -z "$ok" ]; then
     echo "❌ run failed: $url" >&2
-    gh run view "$run" --log-failed 2>/dev/null | awk -F'\t' '$2 != "script"' | tail -20 >&2
+    if ! printf '%s\n' "$log" | grep -q '@@@ windows.sh end'; then
+        # The script didn't run (or didn't end): show the job's last lines.
+        printf '%s\n' "$log" | grep -v 'Post job cleanup' | cut -f3- | tail -30 >&2
+    fi
     exit 1
 fi
 echo "✅ $url" >&2

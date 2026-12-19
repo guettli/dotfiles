@@ -269,7 +269,11 @@ test/windows.sh --ssh /tmp/try.sh              # then an SSH session (tmate) for
 ```
 
 A run takes about 2 to 4 minutes. Each run is a new machine: nothing carries over.
-With `--ssh`, the log of the step "SSH session (tmate)" shows the `ssh` command;
-only the one who started the run can connect, and the session ends when you
-`touch continue` or after the job's 90 minute timeout. A login shell like a new
+The workflow file must be on the branch: a branch made before it existed can't run it.
+
+With `--ssh`, the log of the step "SSH session (tmate)" shows the `ssh` command.
+Only the SSH keys on the GitHub profile of the account `gh` is logged in as get in
+(the run fails if it has none). The shell there is MSYS2 bash (UCRT64 with `-s msys2`),
+also for Git Bash runs. The session ends when you exit the shell, `touch continue`, or
+after the job's 90 minute timeout; `test/windows.sh` prints the script's output after that. A login shell like a new
 terminal is `bash -lic '...'` (MSYS2 and Git Bash terminals start login shells).

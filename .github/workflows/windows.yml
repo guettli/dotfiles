@@ -55,6 +55,7 @@ jobs:
           Expand-Archive (Get-ChildItem $env:RUNNER_TEMP\mise-*-windows-x64.zip | Select-Object -First 1) -DestinationPath C:\mise
           "C:\mise\mise\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
       - if: inputs.shell == 'msys2'
+        id: msys2
         uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
         with:
           msystem: UCRT64
@@ -67,19 +68,38 @@ jobs:
       - name: script
         if: inputs.script != '' && inputs.shell == 'git-bash'
         shell: bash
-        run: f=$(mktemp) && printf '%s\n' "$SCRIPT" >"$f" && bash "$f"
+        run: |
+          # test/windows.sh prints what is between the markers.
+          m=windows.sh f=$(mktemp)
+          printf '%s\n' "$SCRIPT" >"$f"
+          echo "@@@ $m begin"; rc=0; bash "$f" || rc=$?; echo "@@@ $m end"; exit $rc
       - name: script
         if: inputs.script != '' && inputs.shell == 'msys2'
         shell: msys2 {0}
-        run: f=$(mktemp) && printf '%s\n' "$SCRIPT" >"$f" && bash "$f"
+        run: |
+          # test/windows.sh prints what is between the markers.
+          m=windows.sh f=$(mktemp)
+          printf '%s\n' "$SCRIPT" >"$f"
+          echo "@@@ $m begin"; rc=0; bash "$f" || rc=$?; echo "@@@ $m end"; exit $rc
       - name: script
         if: inputs.script != '' && inputs.shell == 'pwsh'
         shell: pwsh
         run: |
           Set-Content -Path "$env:RUNNER_TEMP\script.ps1" -Value $env:SCRIPT
+          $m = "windows.sh"
+          Write-Output "@@@ $m begin"
           & "$env:RUNNER_TEMP\script.ps1"
+          $rc = if ($?) { 0 } else { 1 }
+          if ($LASTEXITCODE) { $rc = $LASTEXITCODE }
+          Write-Output "@@@ $m end"
+          exit $rc
       - name: SSH session (tmate)
         if: always() && inputs.ssh
         uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113 # v3.24
         with:
+          # Only the SSH keys on the GitHub profile of the one who started the
+          # run (the account gh is logged in as) get in: the log is public.
           limit-access-to-actor: true
+          # The UCRT64 set up above, not the runner's C:\msys64 (MSYS2 runs
+          # tmate also for Git Bash runs).
+          msys2-location: ${{ steps.msys2.outputs.msys2-location }}
