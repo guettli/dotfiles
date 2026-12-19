@@ -30,6 +30,7 @@ Projects
                   Run "direnv allow" once per project to trust its .envrc.
   mise use -g <tool>   Install an extra tool for you, e.g. "mise use -g node"
   tmux            Keep programs running after closing the terminal
+                  (not on Windows)
 
 Your own settings
   ~/.bashrc.local             Your bash settings (aliases, exports, ...)
