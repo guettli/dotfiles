@@ -64,7 +64,8 @@ jobs:
       - name: MSYS2 HOME is the Windows home
         if: inputs.shell == 'msys2' && inputs.msys2-home == 'windows'
         shell: msys2 {0}
-        run: sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
+        run: |
+          sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
       - name: script
         if: inputs.script != '' && inputs.shell == 'git-bash'
         shell: bash
