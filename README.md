@@ -239,6 +239,41 @@ go run . apply
 ```
 
 `test/e2e.sh` installs mise and then the pushed commit into a fresh machine, as the
-[Install](#install) section says (CI runs it in Ubuntu and Fedora containers and on macOS). Every push to main is released: it gets the next patch version and
+[Install](#install) section says (CI runs it in Ubuntu and Fedora containers, on macOS,
+and on Windows in Git Bash and MSYS2 UCRT64). Every push to main is released: it gets the next patch version and
 [GoReleaser](https://goreleaser.com/) builds the binaries. Push a `v*` tag yourself for a
 minor or major version.
+
+### Testing on Windows
+
+No Windows machine needed: `test/windows.sh` runs a script on a fresh Windows
+(a GitHub Actions `windows-latest` runner, workflow
+[`windows.yml`](.github/workflows/windows.yml)) and prints its output. It has
+`mise.exe` on the PATH (like after `winget install jdx.mise`), Git Bash, and MSYS2
+UCRT64 if you choose it. `$DOTFILES_REF` is the commit of the branch, which must be
+pushed.
+
+```bash
+cat >/tmp/try.sh <<'SH'
+set -eux
+mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
+mise exec -- dotfiles init --name "Test User" --email test@example.com --shell bash
+mise exec -- dotfiles apply </dev/null
+mise exec -- dotfiles doctor
+SH
+test/windows.sh /tmp/try.sh                    # Git Bash
+test/windows.sh -s msys2 /tmp/try.sh           # MSYS2 UCRT64, HOME = Windows home
+test/windows.sh -s msys2 -H default /tmp/try.sh  # MSYS2 as installed: HOME=/home/<user>
+test/windows.sh -s pwsh script.ps1             # PowerShell
+test/windows.sh --ssh /tmp/try.sh              # then an SSH session (tmate) for you
+```
+
+A run takes about 2 to 4 minutes. Each run is a new machine: nothing carries over.
+The workflow file must be on the branch: a branch made before it existed can't run it.
+
+With `--ssh`, the log of the step "SSH session (tmate)" shows the `ssh` command.
+Only the SSH keys on the GitHub profile of the account `gh` is logged in as get in
+(the run fails if it has none). The shell there is MSYS2 bash (UCRT64 with `-s msys2`),
+also for Git Bash runs. The session ends when you exit the shell, `touch continue`, or
+after the job's 90 minute timeout; `test/windows.sh` prints the script's output after that. A login shell like a new
+terminal is `bash -lic '...'` (MSYS2 and Git Bash terminals start login shells).

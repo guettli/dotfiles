@@ -1,0 +1,105 @@
+name: Windows
+# A Windows machine on demand, for people and agents without one: runs a
+# script in Git Bash, MSYS2 UCRT64 or PowerShell on a fresh windows-latest
+# runner, and optionally opens an SSH session. Start it with test/windows.sh,
+# see "Testing on Windows" in README.md.
+run-name: "Windows ${{ inputs.shell }} ${{ github.ref_name }} ${{ inputs.id }}"
+
+on:
+  workflow_dispatch:
+    inputs:
+      shell:
+        description: Shell to run the script in
+        type: choice
+        options: [git-bash, msys2, pwsh]
+        default: git-bash
+      script:
+        description: Commands to run in that shell (empty for none)
+        type: string
+        default: ""
+      msys2-home:
+        description: "MSYS2 HOME: windows (doctor's db_home fix applied) or default (/home/<user>)"
+        type: choice
+        options: [windows, default]
+        default: windows
+      ssh:
+        description: Afterwards, open an SSH session (tmate) for the one who started the run
+        type: boolean
+        default: false
+      id:
+        description: Free text for the run name, so test/windows.sh finds its run
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    env:
+      MISE_GITHUB_TOKEN: ${{ github.token }}
+      # Install this commit: mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
+      DOTFILES_REF: ${{ github.sha }}
+      SCRIPT: ${{ inputs.script }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Like winget does; the same as in the e2e-windows job in ci.yml.
+      - name: Install mise.exe onto the Windows PATH
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo jdx/mise --pattern '*-windows-x64.zip' --dir $env:RUNNER_TEMP
+          Expand-Archive (Get-ChildItem $env:RUNNER_TEMP\mise-*-windows-x64.zip | Select-Object -First 1) -DestinationPath C:\mise
+          "C:\mise\mise\bin" | Out-File -Append -Encoding utf8 $env:GITHUB_PATH
+      - if: inputs.shell == 'msys2'
+        id: msys2
+        uses: msys2/setup-msys2@44f5200f40cc9c28b5d3fdc83540783f92d61f5e # v2.35.0
+        with:
+          msystem: UCRT64
+          path-type: inherit
+          install: bash-completion
+      - name: MSYS2 HOME is the Windows home
+        if: inputs.shell == 'msys2' && inputs.msys2-home == 'windows'
+        shell: msys2 {0}
+        run: sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
+      - name: script
+        if: inputs.script != '' && inputs.shell == 'git-bash'
+        shell: bash
+        run: |
+          # test/windows.sh prints what is between the markers.
+          m=windows.sh f=$(mktemp)
+          printf '%s\n' "$SCRIPT" >"$f"
+          echo "@@@ $m begin"; rc=0; bash "$f" || rc=$?; echo "@@@ $m end"; exit $rc
+      - name: script
+        if: inputs.script != '' && inputs.shell == 'msys2'
+        shell: msys2 {0}
+        run: |
+          # test/windows.sh prints what is between the markers.
+          m=windows.sh f=$(mktemp)
+          printf '%s\n' "$SCRIPT" >"$f"
+          echo "@@@ $m begin"; rc=0; bash "$f" || rc=$?; echo "@@@ $m end"; exit $rc
+      - name: script
+        if: inputs.script != '' && inputs.shell == 'pwsh'
+        shell: pwsh
+        run: |
+          Set-Content -Path "$env:RUNNER_TEMP\script.ps1" -Value $env:SCRIPT
+          $m = "windows.sh"
+          Write-Output "@@@ $m begin"
+          & "$env:RUNNER_TEMP\script.ps1"
+          $rc = if ($?) { 0 } else { 1 }
+          if ($LASTEXITCODE) { $rc = $LASTEXITCODE }
+          Write-Output "@@@ $m end"
+          exit $rc
+      - name: SSH session (tmate)
+        if: always() && inputs.ssh
+        uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113 # v3.24
+        with:
+          # Only the SSH keys on the GitHub profile of the one who started the
+          # run (the account gh is logged in as) get in: the log is public.
+          limit-access-to-actor: true
+          # The UCRT64 set up above, not the runner's C:\msys64 (MSYS2 runs
+          # tmate also for Git Bash runs).
+          msys2-location: ${{ steps.msys2.outputs.msys2-location }}
