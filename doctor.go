@@ -180,8 +180,13 @@ func bashCompletionInstalled() bool {
 
 // checkShellWindows: Windows has no login shell (and no chsh).
 func checkShellWindows(d *doctor, cfg UserConfig) {
-	if _, err := exec.LookPath(cfg.Shell); err != nil {
+	shellPath, err := exec.LookPath(cfg.Shell)
+	if err != nil {
 		d.warn(installHint(cfg.Shell), "%s is not installed", cfg.Shell)
+		return
+	}
+	if windowsNativeShell() {
+		d.ok("%s is %s. %s", cfg.Shell, shellPath, windowsNativeShellNote)
 		return
 	}
 	// SHELL is the default shell of MSYS2 or Git Bash, when bash exports it.
@@ -202,23 +207,41 @@ func checkShellWindows(d *doctor, cfg UserConfig) {
 // reads those files. The MSYS2 runtime passes HOME to dotfiles as a Windows
 // path (C:\msys64\home\<user>). Git Bash uses the Windows home.
 func checkWindowsHome(d *doctor, homeDir string) {
-	if runtime.GOOS != "windows" {
+	if runtime.GOOS != "windows" || os.Getenv("HOME") == "" {
 		return
 	}
-	home := os.Getenv("HOME")
+	home := wrongWindowsHome(homeDir)
 	if home == "" {
-		return
-	}
-	if samePath(home, homeDir) {
 		d.ok("HOME is %s, where dotfiles writes", homeDir)
 		return
 	}
-	d.warn("MSYS2: make the Windows home your HOME, then open a new terminal:\n"+
-		"    sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf\n"+
-		"or: setx HOME \""+homeDir+"\"\n"+
-		"Copy what you need from the old HOME (.ssh, .bash_history, ...) to "+homeDir+".",
-		"HOME is %s, but dotfiles writes to %s: your shell does not read the files dotfiles writes", home, homeDir)
+	d.warn(windowsHomeFix(homeDir), "HOME is %s, but dotfiles writes to %s: your shell does not read the files dotfiles writes", home, homeDir)
 }
+
+// wrongWindowsHome returns $HOME on Windows if it is not homeDir, the
+// directory dotfiles writes to; else "".
+func wrongWindowsHome(homeDir string) string {
+	home := os.Getenv("HOME")
+	if runtime.GOOS != "windows" || home == "" || samePath(home, homeDir) {
+		return ""
+	}
+	return home
+}
+
+func windowsHomeFix(homeDir string) string {
+	return "MSYS2: make the Windows home your HOME, then open a new terminal:\n" +
+		"    sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf\n" +
+		"or: setx HOME \"" + homeDir + "\"\n" +
+		"Copy what you need from the old HOME (.ssh, .bash_history, ...) to " + homeDir + "."
+}
+
+// windowsNativeShell reports whether dotfiles runs in PowerShell or cmd, not
+// in Git Bash or MSYS2 (they set MSYSTEM). dotfiles doesn't configure those.
+func windowsNativeShell() bool {
+	return runtime.GOOS == "windows" && os.Getenv("MSYSTEM") == ""
+}
+
+const windowsNativeShellNote = "dotfiles sets up bash (and zsh), not PowerShell or cmd: use it in Git Bash or an MSYS2 terminal"
 
 // samePath compares Windows paths: case-insensitive, / or \.
 func samePath(a, b string) bool {

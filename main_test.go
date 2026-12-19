@@ -385,3 +385,45 @@ func TestTmuxConfWindows(t *testing.T) {
 		t.Errorf("~/.tmux.conf managed = %v on %s", has, runtime.GOOS)
 	}
 }
+
+func TestRemoveBashProfile(t *testing.T) {
+	home := t.TempDir()
+	path := filepath.Join(home, ".bash_profile")
+	if err := ensureBashProfile(home, "apply"); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeBashProfile(home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("unchanged ~/.bash_profile not removed")
+	}
+	// Edited by the user: kept.
+	edited := bashProfile + "export EDITOR=micro\n"
+	if err := os.WriteFile(path, []byte(edited), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeBashProfile(home); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := os.ReadFile(path); string(got) != edited {
+		t.Error("edited ~/.bash_profile not kept")
+	}
+}
+
+func TestWrongWindowsHome(t *testing.T) {
+	if runtime.GOOS != "windows" {
+		if wrongWindowsHome("/somewhere/else") != "" {
+			t.Error("only on Windows")
+		}
+		return
+	}
+	t.Setenv("HOME", `C:\msys64\home\me`)
+	if got := wrongWindowsHome(`C:\Users\me`); got != `C:\msys64\home\me` {
+		t.Errorf("wrongWindowsHome = %q", got)
+	}
+	t.Setenv("HOME", `c:/users/me`)
+	if got := wrongWindowsHome(`C:\Users\me`); got != "" {
+		t.Errorf("same home reported: %q", got)
+	}
+}

@@ -154,6 +154,21 @@ func ensureBashProfile(homeDir, command string) error {
 	return nil
 }
 
+// removeBashProfile removes the ~/.bash_profile ensureBashProfile created, if
+// it is unchanged.
+func removeBashProfile(homeDir string) error {
+	path := filepath.Join(homeDir, ".bash_profile")
+	current, err := os.ReadFile(path)
+	if err != nil || string(current) != bashProfile {
+		return nil
+	}
+	if err := os.Remove(path); err != nil {
+		return err
+	}
+	fmt.Printf("🗑  removed %s\n", tildePath(path))
+	return nil
+}
+
 func removeIfExists(path string) error {
 	if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
 		return err
