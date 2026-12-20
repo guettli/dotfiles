@@ -4,8 +4,9 @@
 # by the next `dotfiles apply`.
 
 # System wide settings (Fedora, RHEL. Debian and Ubuntu read
-# /etc/bash.bashrc without help.)
-if [ -f /etc/bashrc ]; then
+# /etc/bash.bashrc without help; macOS's /etc/profile reads /etc/bashrc in
+# login shells, which Terminal starts.)
+if [ -f /etc/bashrc ] && ! { [[ $OSTYPE == darwin* ]] && shopt -q login_shell; }; then
     source /etc/bashrc
 fi
 
@@ -15,12 +16,34 @@ if [[ -f "$HOME/.config/shell/common.sh" ]]; then
 fi
 
 if [[ $- == *i* ]]; then
-    # Bash completion (from the system package: apt install bash-completion)
-    if ! declare -F _init_completion >/dev/null; then
+    # Bash completion (from the system package: apt install bash-completion;
+    # macOS: Homebrew's bash-completion for bash 3.2, bash-completion@2 for
+    # bash 4.2 and newer)
+    # (_filedir: 1.x has no _init_completion.)
+    if ! declare -F _init_completion >/dev/null && ! declare -F _filedir >/dev/null; then
         if [ -f /usr/share/bash-completion/bash_completion ]; then
             source /usr/share/bash-completion/bash_completion
         elif [ -f /etc/bash_completion ]; then
             source /etc/bash_completion
+        elif [[ $OSTYPE == darwin* ]]; then
+            # Apple Silicon, Intel.
+            __dotfiles_brew_completion() {
+                local prefix
+                for prefix in /opt/homebrew /usr/local; do
+                    if [ "${BASH_VERSINFO[0]}" -ge 5 ] || { [ "${BASH_VERSINFO[0]}" -eq 4 ] && [ "${BASH_VERSINFO[1]}" -ge 2 ]; }; then
+                        if [ -f "$prefix/etc/profile.d/bash_completion.sh" ]; then
+                            source "$prefix/etc/profile.d/bash_completion.sh"
+                            return
+                        fi
+                    fi
+                    if [ -f "$prefix/etc/bash_completion" ]; then
+                        source "$prefix/etc/bash_completion"
+                        return
+                    fi
+                done
+            }
+            __dotfiles_brew_completion
+            unset -f __dotfiles_brew_completion
         fi
     fi
 

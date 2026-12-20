@@ -398,6 +398,16 @@ func TestRemoveBashProfile(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Error("unchanged ~/.bash_profile not removed")
 	}
+	// The one dotfiles created before (Windows only): removed too.
+	if err := os.WriteFile(path, []byte(bashProfileV1), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := removeBashProfile(home); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(path); !os.IsNotExist(err) {
+		t.Error("unchanged old ~/.bash_profile not removed")
+	}
 	// Edited by the user: kept.
 	edited := bashProfile + "export EDITOR=micro\n"
 	if err := os.WriteFile(path, []byte(edited), 0644); err != nil {
@@ -425,5 +435,32 @@ func TestWrongWindowsHome(t *testing.T) {
 	t.Setenv("HOME", `c:/users/me`)
 	if got := wrongWindowsHome(`C:\Users\me`); got != "" {
 		t.Errorf("same home reported: %q", got)
+	}
+}
+
+func TestMacBashCompletionFix(t *testing.T) {
+	files := func(names ...string) func(string) bool {
+		return func(name string) bool {
+			return slices.Contains(names, name)
+		}
+	}
+	const v1, v2 = "bash_completion", "profile.d/bash_completion.sh"
+	for _, tc := range []struct {
+		login string
+		files []string
+		fix   string
+	}{
+		{"/bin/bash", nil, "brew install bash-completion"},
+		{"/bin/bash", []string{v1}, ""},
+		{"/bin/bash", []string{v2}, "brew uninstall bash-completion@2 && brew install bash-completion"},
+		{"/opt/homebrew/bin/bash", nil, "brew install bash-completion@2"},
+		{"/opt/homebrew/bin/bash", []string{v2}, ""},
+		{"/usr/local/bin/bash", []string{v1}, ""},
+		{"/bin/zsh", nil, "brew install bash-completion"},
+	} {
+		fix, problem := macBashCompletionFix(tc.login, files(tc.files...))
+		if fix != tc.fix || (fix == "") != (problem == "") {
+			t.Errorf("%s %v: fix %q, problem %q; want fix %q", tc.login, tc.files, fix, problem, tc.fix)
+		}
 	}
 }

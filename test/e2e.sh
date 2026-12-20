@@ -55,8 +55,11 @@ fi
 tools="dotfiles starship atuin zoxide fzf bat micro rg fd lazygit tldr prek"
 if [ "$(uname)" = Linux ]; then tools="$tools eza"; fi
 newshell="-ic"
-# Windows terminals (MSYS2, Git Bash) start login shells: ~/.bash_profile.
-if [ -n "$windows" ]; then newshell="-lic"; fi
+# Windows terminals (MSYS2, Git Bash) and macOS Terminal start login shells:
+# ~/.bash_profile.
+mac=
+if [ "$(uname)" = Darwin ]; then mac=1; fi
+if [ -n "$windows$mac" ]; then newshell="-lic"; fi
 "$sh" "$newshell" "command -v $tools && type z && alias ll && command -v starship | grep -q /installs/" </dev/null
 
 # A second apply changes nothing.
@@ -95,6 +98,6 @@ dotfiles uninstall --yes
 grep -q 'alias old=yes' "$rc"
 test ! -e "$HOME/.config/shell/common.sh"
 test ! -e "$HOME/.config/git/config"
-# ... and the ~/.bash_profile apply created on Windows.
-if [ -n "$windows" ]; then test ! -e "$HOME/.bash_profile"; fi
+# ... and the ~/.bash_profile apply created on Windows and macOS.
+if [ -n "$windows$mac" ]; then test ! -e "$HOME/.bash_profile"; fi
 echo "e2e OK"
