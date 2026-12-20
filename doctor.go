@@ -121,12 +121,7 @@ func checkShell(d *doctor, cfg UserConfig) {
 	if cfg.Shell != "bash" {
 		return
 	}
-	if runtime.GOOS == "darwin" {
-		checkBashCompletionMac(d, loginShell())
-	}
-	if runtime.GOOS != "darwin" && !bashCompletionInstalled() {
-		d.warn(installHint("bash-completion"), "bash-completion is not installed: Tab completes only file names")
-	}
+	checkBashCompletion(d)
 	// Login shells (ssh, macOS Terminal, MSYS2 and Git Bash terminals) read
 	// ~/.bash_profile instead of ~/.bashrc. It must load ~/.bashrc, or the
 	// setup is missing there.
@@ -165,6 +160,16 @@ func checkLoginShell(d *doctor, cfg UserConfig) {
 	}
 	d.warn("chsh -s "+shellPath+"\nor set shell = \""+filepath.Base(login)+"\" in ~/.config/dotfiles/config.toml",
 		"your login shell is %q, but the config says shell = %q", login, cfg.Shell)
+}
+
+func checkBashCompletion(d *doctor) {
+	if runtime.GOOS == "darwin" {
+		checkBashCompletionMac(d, loginShell())
+		return
+	}
+	if !bashCompletionInstalled() {
+		d.warn(installHint("bash-completion"), "bash-completion is not installed: Tab completes only file names")
+	}
 }
 
 // bashCompletionInstalled looks for the file the managed ~/.bashrc sources.
