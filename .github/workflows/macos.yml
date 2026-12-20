@@ -46,6 +46,11 @@ jobs:
       FRESH: ${{ inputs.home == 'fresh' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The runner's login shell is bash; a new Mac's is zsh. dotfiles init
+      # picks the shell from the login shell.
+      - name: Login shell is zsh
+        if: inputs.shell == 'zsh'
+        run: sudo chsh -s /bin/zsh "$USER"
       - name: script
         if: inputs.script != ''
         shell: bash
@@ -53,15 +58,24 @@ jobs:
           # test/remote.sh prints what is between the markers.
           m=remote.sh f=$(mktemp)
           printf '%s\n' "$SCRIPT" >"$f"
+          run() { "/bin/$SCRIPT_SHELL" "$f"; }
           if [ "$FRESH" = true ]; then
             # Like a new Mac (and the e2e-macos job in ci.yml): the runner
-            # image ships many tools, incl. Homebrew ones, a new Mac doesn't have.
-            export HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin
-            mkdir -p "$HOME"
+            # image ships many tools, incl. Homebrew ones, and environment
+            # variables a new Mac doesn't have.
+            mkdir -p "$RUNNER_TEMP/home"
+            run() {
+              env -i HOME="$RUNNER_TEMP/home" PATH=/usr/bin:/bin:/usr/sbin:/sbin \
+                USER="$USER" LOGNAME="$USER" TMPDIR="$TMPDIR" TERM=xterm-256color \
+                SHELL="/bin/$SCRIPT_SHELL" LANG=en_US.UTF-8 \
+                MISE_GITHUB_TOKEN="$MISE_GITHUB_TOKEN" DOTFILES_REF="$DOTFILES_REF" \
+                "/bin/$SCRIPT_SHELL" "$f"
+            }
           fi
-          echo "@@@ $m begin"; rc=0; "/bin/$SCRIPT_SHELL" "$f" || rc=$?; echo "@@@ $m end"; exit $rc
+          echo "@@@ $m begin"; rc=0; run || rc=$?; echo "@@@ $m end"; exit $rc
       - name: SSH session (tmate)
-        if: always() && inputs.ssh
+        # Not when the run is cancelled: nobody would use the session.
+        if: ${{ !cancelled() && inputs.ssh }}
         uses: mxschmitt/action-tmate@35b54afac29c97fb54faba5b513f8fbd1882f113 # v3.24
         with:
           # Only the SSH keys on the GitHub profile of the one who started the

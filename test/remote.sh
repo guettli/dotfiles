@@ -22,6 +22,11 @@
 # Exit code: 0 if the script succeeded.
 set -eu
 
+usage() {
+    echo "usage: $0 -o windows|macos [-s shell] [-H home] [-b branch] [--ssh] script-file|-" >&2
+    exit 2
+}
+
 os=
 shell=
 home=
@@ -29,7 +34,13 @@ branch=$(git rev-parse --abbrev-ref HEAD)
 ssh=false
 while [ $# -gt 0 ]; do
     case $1 in
-    -o) os=$2; shift 2 ;;
+    -o | -s | -H | -b) [ $# -ge 2 ] || usage ;;
+    esac
+    case $1 in
+    -o)
+        # test/windows.sh and test/macos.sh set it.
+        if [ -n "$os" ]; then echo "-o given twice" >&2; exit 2; fi
+        os=$2; shift 2 ;;
     -s) shell=$2; shift 2 ;;
     -H) home=$2; shift 2 ;;
     -b) branch=$2; shift 2 ;;
@@ -40,23 +51,29 @@ while [ $# -gt 0 ]; do
     *) break ;;
     esac
 done
+# Check the choices here: GitHub would only answer with an HTTP 422.
+choice() { # name value choices...
+    n=$1 v=$2
+    shift 2
+    for c; do [ "$v" = "$c" ] && return; done
+    echo "$os: $n must be one of: $*" >&2
+    exit 2
+}
 case $os in
 windows)
-    set -- "$@" -- -f shell="${shell:-git-bash}" -f msys2-home="${home:-windows}"
+    choice -s "${shell:=git-bash}" git-bash msys2 pwsh
+    choice -H "${home:=windows}" windows default
+    set -- "$@" -- -f shell="$shell" -f msys2-home="$home"
     ;;
 macos)
-    set -- "$@" -- -f shell="${shell:-bash}" -f home="${home:-fresh}"
+    choice -s "${shell:=bash}" bash zsh
+    choice -H "${home:=fresh}" fresh runner
+    set -- "$@" -- -f shell="$shell" -f home="$home"
     ;;
-*)
-    echo "usage: $0 -o windows|macos [-s shell] [-H home] [-b branch] [--ssh] script-file|-" >&2
-    exit 2
-    ;;
+*) usage ;;
 esac
 # "$@" is now: script-file -- workflow inputs.
-if [ "$2" != -- ]; then
-    echo "usage: $0 -o windows|macos [-s shell] [-H home] [-b branch] [--ssh] script-file|-" >&2
-    exit 2
-fi
+if [ "$2" != -- ]; then usage; fi
 script=$(cat "$1")
 shift 2
 workflow=$os.yml

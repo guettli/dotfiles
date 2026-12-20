@@ -293,18 +293,30 @@ test/windows.sh -s msys2 /tmp/try.sh           # MSYS2 UCRT64, HOME = Windows ho
 test/windows.sh -s msys2 -H default /tmp/try.sh  # MSYS2 as installed: HOME=/home/<user>
 test/windows.sh -s pwsh script.ps1             # PowerShell
 test/windows.sh --ssh /tmp/try.sh              # then an SSH session (tmate) for you
-test/macos.sh mac.sh                           # /bin/bash 3.2, like a new Mac
-test/macos.sh -s zsh mac.sh                    # /bin/zsh, the default login shell on a Mac
-test/macos.sh -H runner mac.sh                 # the runner's HOME and PATH (Homebrew, ...)
+
+cat >/tmp/mac.sh <<'SH'
+set -eux
+curl -fsSL https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"
+mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
+mise exec -- dotfiles init --name "Test User" --email test@example.com
+mise exec -- dotfiles apply </dev/null
+zsh -lic 'dotfiles doctor'   # like a new Terminal window
+SH
+test/macos.sh -s zsh /tmp/mac.sh               # login shell /bin/zsh, like a new Mac
+test/macos.sh /tmp/mac.sh                      # login shell /bin/bash (3.2)
+test/macos.sh -H runner /tmp/mac.sh            # the runner's HOME and environment (Homebrew, ...)
 ```
 
 **Windows** has `mise.exe` on the PATH (like after `winget install jdx.mise`), Git Bash,
 and MSYS2 UCRT64 if you choose it.
 
-**macOS** (Apple Silicon) starts like a new Mac: an empty HOME and only the system PATH,
-without mise or Homebrew. Install mise first, as the [Install](#install) section says:
-`curl -fsSL https://mise.run | sh; export PATH="$HOME/.local/bin:$PATH"`. A Terminal window is a
-login shell: `bash -lic '...'`.
+**macOS** (Apple Silicon) starts like a new Mac: an empty HOME, only the system PATH and
+almost no environment variables, without mise or Homebrew, so install mise first. `-s` runs
+the script with `/bin/zsh` or `/bin/bash` and makes it the login shell, which `dotfiles init`
+picks the shell from (a new Mac has zsh). A Terminal window starts a login shell:
+`zsh -lic '...'` or `bash -lic '...'`. Unlike on a new Mac, the Xcode Command Line Tools are
+installed (`git`, `cc`, `make`).
 
 A run takes about 2 to 4 minutes. Each run is a new machine: nothing carries over.
 The workflow file must be on the branch: a branch made before it existed can't run it.
