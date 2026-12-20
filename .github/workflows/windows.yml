@@ -2,7 +2,7 @@ name: Windows
 # A Windows machine on demand, for people and agents without one: runs a
 # script in Git Bash, MSYS2 UCRT64 or PowerShell on a fresh windows-latest
 # runner, and optionally opens an SSH session. Start it with test/windows.sh,
-# see "Testing on Windows" in README.md.
+# see "Testing on Windows and macOS" in README.md.
 run-name: "Windows ${{ inputs.shell }} ${{ github.ref_name }} ${{ inputs.id }}"
 
 on:
@@ -27,7 +27,7 @@ on:
         type: boolean
         default: false
       id:
-        description: Free text for the run name, so test/windows.sh finds its run
+        description: Free text for the run name, so test/remote.sh finds its run
         type: string
         default: ""
 
@@ -70,16 +70,16 @@ jobs:
         if: inputs.script != '' && inputs.shell == 'git-bash'
         shell: bash
         run: |
-          # test/windows.sh prints what is between the markers.
-          m=windows.sh f=$(mktemp)
+          # test/remote.sh prints what is between the markers.
+          m=remote.sh f=$(mktemp)
           printf '%s\n' "$SCRIPT" >"$f"
           echo "@@@ $m begin"; rc=0; bash "$f" || rc=$?; echo "@@@ $m end"; exit $rc
       - name: script
         if: inputs.script != '' && inputs.shell == 'msys2'
         shell: msys2 {0}
         run: |
-          # test/windows.sh prints what is between the markers.
-          m=windows.sh f=$(mktemp)
+          # test/remote.sh prints what is between the markers.
+          m=remote.sh f=$(mktemp)
           printf '%s\n' "$SCRIPT" >"$f"
           echo "@@@ $m begin"; rc=0; bash "$f" || rc=$?; echo "@@@ $m end"; exit $rc
       - name: script
@@ -87,7 +87,7 @@ jobs:
         shell: pwsh
         run: |
           Set-Content -Path "$env:RUNNER_TEMP\script.ps1" -Value $env:SCRIPT
-          $m = "windows.sh"
+          $m = "remote.sh"
           Write-Output "@@@ $m begin"
           & "$env:RUNNER_TEMP\script.ps1"
           $rc = if ($?) { 0 } else { 1 }
