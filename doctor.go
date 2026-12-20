@@ -121,7 +121,10 @@ func checkShell(d *doctor, cfg UserConfig) {
 	if cfg.Shell != "bash" {
 		return
 	}
-	if !bashCompletionInstalled() {
+	if runtime.GOOS == "darwin" {
+		checkBashCompletionMac(d, loginShell())
+	}
+	if runtime.GOOS != "darwin" && !bashCompletionInstalled() {
 		d.warn(installHint("bash-completion"), "bash-completion is not installed: Tab completes only file names")
 	}
 	// Login shells (ssh, macOS Terminal, MSYS2 and Git Bash terminals) read
@@ -139,12 +142,13 @@ func checkShell(d *doctor, cfg UserConfig) {
 		}
 		return // bash reads only the first one that exists
 	}
-	// None exists. On Linux and macOS, /etc/profile or the terminal loads
-	// ~/.bashrc; MSYS2's /etc/profile does not, and its terminals are login
-	// shells. (`dotfiles apply` creates it on Windows, so does Git Bash.)
-	if runtime.GOOS == "windows" {
+	// None exists. On Linux, terminals start non-login shells, which read
+	// ~/.bashrc. macOS Terminal and MSYS2 terminals start login shells, and
+	// their /etc/profile does not load ~/.bashrc. (`dotfiles apply` creates
+	// it on Windows and macOS, so does Git Bash.)
+	if needsBashProfile() {
 		d.warn("dotfiles apply   (creates a ~/.bash_profile that loads ~/.bashrc)",
-			"there is no ~/.bash_profile, so the login shells of MSYS2 terminals do not load ~/.bashrc")
+			"there is no ~/.bash_profile, so the login shells of new terminals do not load ~/.bashrc")
 	}
 }
 
@@ -174,8 +178,48 @@ func bashCompletionInstalled() bool {
 		out, err := exec.Command("cygpath", "-w", "/usr/share/bash-completion/bash_completion").Output()
 		return err != nil || fileExists(strings.TrimSpace(string(out)))
 	}
-	return fileExists("/usr/share/bash-completion/bash_completion") || fileExists("/etc/bash_completion") ||
-		fileExists("/opt/homebrew/etc/profile.d/bash_completion.sh")
+	return fileExists("/usr/share/bash-completion/bash_completion") || fileExists("/etc/bash_completion")
+}
+
+// homebrewPrefixes: Apple Silicon, Intel.
+var homebrewPrefixes = []string{"/opt/homebrew", "/usr/local"}
+
+// checkBashCompletionMac: Homebrew has bash-completion (1.x) for the
+// system's bash 3.2, and bash-completion@2 for bash 4.2 and newer (Homebrew's
+// bash). The managed ~/.bashrc loads the one that works with its bash.
+func checkBashCompletionMac(d *doctor, login string) {
+	fix, problem := macBashCompletionFix(login, func(name string) bool {
+		for _, prefix := range homebrewPrefixes {
+			if fileExists(prefix + "/etc/" + name) {
+				return true
+			}
+		}
+		return false
+	})
+	if problem != "" {
+		d.warn(fix, "%s", problem)
+	}
+}
+
+// macBashCompletionFix returns the fix and the problem, or "" if the
+// bash-completion for the login shell's bash is installed. has reports
+// whether a file below Homebrew's etc exists.
+func macBashCompletionFix(login string, has func(name string) bool) (fix, problem string) {
+	v1 := has("bash_completion")
+	v2 := has("profile.d/bash_completion.sh")
+	// /bin/bash is 3.2 on every Mac; another bash is Homebrew's (5.x).
+	newBash := login != "/bin/bash" && path.Base(login) == "bash"
+	if v1 || (v2 && newBash) {
+		return "", ""
+	}
+	if v2 {
+		return "brew uninstall bash-completion@2 && brew install bash-completion",
+			"bash-completion@2 needs bash 4.2 or newer, but your login shell is /bin/bash 3.2: Tab completes only file names"
+	}
+	if newBash {
+		return "brew install bash-completion@2", "bash-completion is not installed: Tab completes only file names"
+	}
+	return "brew install bash-completion", "bash-completion is not installed: Tab completes only file names"
 }
 
 // checkShellWindows: Windows has no login shell (and no chsh).

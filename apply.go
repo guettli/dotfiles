@@ -193,7 +193,7 @@ func runApplyOrDiff(command string, args []string) int {
 	}
 
 	ensureCompletions(homeDir, userConfig.Shell, command)
-	if runtime.GOOS == "windows" && userConfig.Shell == "bash" {
+	if needsBashProfile() && userConfig.Shell == "bash" {
 		if err := ensureBashProfile(homeDir, command); err != nil {
 			fmt.Printf("⚠️ Could not create ~/.bash_profile: %v\n", err)
 		}

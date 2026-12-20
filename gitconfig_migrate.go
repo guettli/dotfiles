@@ -127,15 +127,30 @@ func ensureUserGitconfig(path, command string) error {
 }
 
 // bashProfile makes login shells load ~/.bashrc.
-const bashProfile = `# Created by dotfiles: login shells (MSYS2 and Git Bash terminals) read this
+const bashProfile = `# Created by dotfiles: login shells (macOS Terminal, MSYS2 and Git Bash
+# terminals) read this file instead of ~/.bashrc. It is yours; dotfiles does not
+# change it again.
+[ -f ~/.bashrc ] && . ~/.bashrc
+`
+
+// bashProfileV1 is what dotfiles created before it did on macOS too.
+const bashProfileV1 = `# Created by dotfiles: login shells (MSYS2 and Git Bash terminals) read this
 # file instead of ~/.bashrc. It is yours; dotfiles does not change it again.
 [ -f ~/.bashrc ] && . ~/.bashrc
 `
 
+// needsBashProfile: the terminals start login shells, and the system's
+// /etc/profile does not load ~/.bashrc (macOS, MSYS2). On Linux, terminals
+// start non-login shells, and the default ~/.profile loads ~/.bashrc.
+func needsBashProfile() bool {
+	return runtime.GOOS == "windows" || runtime.GOOS == "darwin"
+}
+
 // ensureBashProfile creates ~/.bash_profile when bash has no login file at
-// all. MSYS2 terminals start login shells, and MSYS2's /etc/profile does not
-// load ~/.bashrc: without this file they miss the whole setup. An existing
-// login file is the user's (doctor checks that it loads ~/.bashrc).
+// all. macOS Terminal and MSYS2 terminals start login shells, and neither
+// /etc/profile loads ~/.bashrc: without this file they miss the whole setup.
+// An existing login file is the user's (doctor checks that it loads
+// ~/.bashrc).
 func ensureBashProfile(homeDir, command string) error {
 	for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
 		if _, err := os.Lstat(filepath.Join(homeDir, name)); err == nil {
@@ -159,7 +174,7 @@ func ensureBashProfile(homeDir, command string) error {
 func removeBashProfile(homeDir string) error {
 	path := filepath.Join(homeDir, ".bash_profile")
 	current, err := os.ReadFile(path)
-	if err != nil || string(current) != bashProfile {
+	if err != nil || (string(current) != bashProfile && string(current) != bashProfileV1) {
 		return nil
 	}
 	if err := os.Remove(path); err != nil {
