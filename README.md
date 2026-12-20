@@ -273,14 +273,12 @@ and on Windows in Git Bash and MSYS2 UCRT64). Every push to main is released: it
 [GoReleaser](https://goreleaser.com/) builds the binaries. Push a `v*` tag yourself for a
 minor or major version.
 
-### Testing on Windows
+### Testing on Windows and macOS
 
-No Windows machine needed: `test/windows.sh` runs a script on a fresh Windows
-(a GitHub Actions `windows-latest` runner, workflow
-[`windows.yml`](.github/workflows/windows.yml)) and prints its output. It has
-`mise.exe` on the PATH (like after `winget install jdx.mise`), Git Bash, and MSYS2
-UCRT64 if you choose it. `$DOTFILES_REF` is the commit of the branch, which must be
-pushed.
+No Windows machine or Mac needed: `test/windows.sh` and `test/macos.sh` run a script on a
+fresh one (a GitHub Actions runner, workflow [`windows.yml`](.github/workflows/windows.yml)
+or [`macos.yml`](.github/workflows/macos.yml)) and print its output. `$DOTFILES_REF` is the
+commit of the branch, which must be pushed.
 
 ```bash
 cat >/tmp/try.sh <<'SH'
@@ -295,14 +293,38 @@ test/windows.sh -s msys2 /tmp/try.sh           # MSYS2 UCRT64, HOME = Windows ho
 test/windows.sh -s msys2 -H default /tmp/try.sh  # MSYS2 as installed: HOME=/home/<user>
 test/windows.sh -s pwsh script.ps1             # PowerShell
 test/windows.sh --ssh /tmp/try.sh              # then an SSH session (tmate) for you
+
+cat >/tmp/mac.sh <<'SH'
+set -eux
+curl -fsSL https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"
+mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
+mise exec -- dotfiles init --name "Test User" --email test@example.com
+mise exec -- dotfiles apply </dev/null
+zsh -lic 'dotfiles doctor'   # like a new Terminal window
+SH
+test/macos.sh -s zsh /tmp/mac.sh               # login shell /bin/zsh, like a new Mac
+test/macos.sh /tmp/mac.sh                      # login shell /bin/bash (3.2)
+test/macos.sh -H runner /tmp/mac.sh            # the runner's HOME and environment (Homebrew, ...)
 ```
+
+**Windows** has `mise.exe` on the PATH (like after `winget install jdx.mise`), Git Bash,
+and MSYS2 UCRT64 if you choose it.
+
+**macOS** (Apple Silicon) starts like a new Mac: an empty HOME, only the system PATH and
+almost no environment variables, without mise or Homebrew, so install mise first. `-s` runs
+the script with `/bin/zsh` or `/bin/bash` and makes it the login shell, which `dotfiles init`
+picks the shell from (a new Mac has zsh). A Terminal window starts a login shell:
+`zsh -lic '...'` or `bash -lic '...'`. Unlike on a new Mac, the Xcode Command Line Tools are
+installed (`git`, `cc`, `make`).
 
 A run takes about 2 to 4 minutes. Each run is a new machine: nothing carries over.
 The workflow file must be on the branch: a branch made before it existed can't run it.
 
 With `--ssh`, the log of the step "SSH session (tmate)" shows the `ssh` command.
 Only the SSH keys on the GitHub profile of the account `gh` is logged in as get in
-(the run fails if it has none). The shell there is MSYS2 bash (UCRT64 with `-s msys2`),
-also for Git Bash runs. The session ends when you exit the shell, `touch continue`, or
-after the job's 90 minute timeout; `test/windows.sh` prints the script's output after that. A login shell like a new
-terminal is `bash -lic '...'` (MSYS2 and Git Bash terminals start login shells).
+(the run fails if it has none). The session ends when you exit the shell, `touch continue`, or
+after the job's 90 minute timeout; the script's output is printed after that. On Windows the
+shell there is MSYS2 bash (UCRT64 with `-s msys2`), also for Git Bash runs, and a login shell
+like a new terminal is `bash -lic '...'` (MSYS2 and Git Bash terminals start login shells). On
+macOS it has the runner's HOME, not the fresh one the script had.
