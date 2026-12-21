@@ -64,10 +64,11 @@ rm ~/.local/bin/dotfiles
 
 ### Windows
 
-dotfiles sets up bash (and zsh) in Git Bash or [MSYS2](https://www.msys2.org/), not PowerShell
-or cmd. On Windows, bash is not a single program mise could install: it needs the MSYS2
-runtime, the Unix tools and a terminal, which Git for Windows (Git Bash, with git) and MSYS2
-bring. Install Git for Windows and mise in PowerShell:
+dotfiles sets up bash in Git Bash or [MSYS2](https://www.msys2.org/) (zsh only in MSYS2:
+`pacman -S zsh`), not PowerShell or cmd. On Windows, bash is not a single program mise could
+install: it needs the MSYS2 runtime, the Unix tools and a terminal, which Git for Windows
+(Git Bash, with git) and MSYS2 bring. mise installs neither bash nor git. Install Git for
+Windows and mise in PowerShell:
 
 ```powershell
 winget install Git.Git
@@ -83,9 +84,9 @@ setx MSYS2_PATH_TYPE inherit
 sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
 ```
 
-Then open a new terminal from the Start menu (one started from an old window may not see the
-new settings) and continue with step 2 above. Step 2 works in PowerShell too; afterwards, use
-Git Bash or MSYS2. `apply` also writes a
+Then open a new Git Bash, MSYS2 or PowerShell window from the Start menu (one started from an
+old window may not see the new settings) and continue with step 2 above. Afterwards, use Git
+Bash or MSYS2. `apply` also writes a
 `~/.bash_profile`, because Git Bash and MSYS2 terminals start login shells. tmux is not
 installed (it has no Windows build).
 
