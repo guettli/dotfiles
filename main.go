@@ -11,7 +11,6 @@ import (
 	"os/user"
 	"path/filepath"
 	"runtime"
-	"slices"
 	"sort"
 	"strings"
 	"text/template"
@@ -283,7 +282,32 @@ func baseMiseTools() ([]miseTool, error) {
 	if err != nil {
 		return nil, err
 	}
-	return parseMiseTools(data, miseOS(runtime.GOOS))
+	return parseMiseTools(data, miseOS(runtime.GOOS), miseArch(runtime.GOARCH))
+}
+
+// miseArch maps a GOARCH to the name mise uses in a tool's `os` option
+// ("macos/arm64").
+func miseArch(goarch string) string {
+	if goarch == "amd64" {
+		return "x64"
+	}
+	return goarch
+}
+
+// miseOSMatches reports whether mise installs a tool with option
+// `os = oses` on osName/arch. An entry is an OS ("linux") or an OS with an
+// architecture ("macos/arm64"; mise also accepts "amd64" for "x64").
+func miseOSMatches(oses []any, osName, arch string) bool {
+	for _, o := range oses {
+		s, _ := o.(string)
+		if s == osName || s == osName+"/"+arch {
+			return true
+		}
+		if arch == "x64" && s == osName+"/amd64" {
+			return true
+		}
+	}
+	return false
 }
 
 // miseOS maps a GOOS to the name mise uses in a tool's `os` option.
@@ -296,8 +320,8 @@ func miseOS(goos string) string {
 
 // parseMiseTools reads a mise [tools] table whose values are a version string
 // or a table like { version = "1.2.3", os = ["linux"] }, and keeps the tools
-// mise installs on osName.
-func parseMiseTools(data []byte, osName string) ([]miseTool, error) {
+// mise installs on osName/arch (mise's names: "macos", "x64").
+func parseMiseTools(data []byte, osName, arch string) ([]miseTool, error) {
 	var doc struct {
 		Tools map[string]any `toml:"tools"`
 	}
@@ -312,7 +336,7 @@ func parseMiseTools(data []byte, osName string) ([]miseTool, error) {
 			version = v
 		case map[string]any:
 			version, _ = v["version"].(string)
-			if oses, ok := v["os"].([]any); ok && !slices.Contains(oses, any(osName)) {
+			if oses, ok := v["os"].([]any); ok && !miseOSMatches(oses, osName, arch) {
 				continue
 			}
 		}

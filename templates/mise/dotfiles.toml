@@ -7,7 +7,8 @@
 # released, and `dotfiles update` brings the new versions to a machine.
 [tools]
 starship = "1.27.0"
-atuin = "18.24.8"
+# atuin has no Intel Mac and no Windows arm64 builds.
+atuin = { version = "18.24.8", os = ["linux", "macos/arm64", "windows/x64"] }
 direnv = "2.38.2"
 # tmux has no Windows builds.
 tmux = { version = "3.8", os = ["linux", "macos"] }
