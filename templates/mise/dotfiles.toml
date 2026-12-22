@@ -6,9 +6,9 @@
 # Exact versions, bumped by Renovate (renovate.json5). Every merge to main is
 # released, and `dotfiles update` brings the new versions to a machine.
 [tools]
-starship = "1.27.0"
+starship = "1.28.0"
 # atuin has no Intel Mac and no Windows arm64 builds.
-atuin = { version = "18.24.8", os = ["linux", "macos/arm64", "windows/x64"] }
+atuin = { version = "18.26.0", os = ["linux", "macos/arm64", "windows/x64"] }
 direnv = "2.38.2"
 # tmux has no Windows builds.
 tmux = { version = "3.8", os = ["linux", "macos"] }
