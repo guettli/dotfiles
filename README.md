@@ -15,7 +15,8 @@ You get:
   repositories, and `prek` pre-commit hooks
 
 It changes only your user account. It needs no root and no `sudo`, and you can undo it with
-`dotfiles uninstall` (then `mise unuse -g github:guettli/dotfiles`).
+`dotfiles uninstall` (then `mise unuse -g github:guettli/dotfiles`, or
+`go:github.com/guettli/dotfiles` if you installed it that way).
 
 ## Install
 
@@ -69,6 +70,8 @@ shows this too):
 ```bash
 mise use -g github:guettli/dotfiles
 mise unuse -g go:github.com/guettli/dotfiles
+dotfiles update   # mise use installs only releases older than a day
+mise unuse -g go  # only if you don't use Go yourself
 ```
 
 ### Windows
@@ -250,10 +253,11 @@ read `~/.config/git/config`.
 - Files that existed before dotfiles (your old `~/.bashrc`) are moved to the backup directory,
   not deleted. `dotfiles uninstall` restores them. Symlinks (GNU stow) are moved as links, never
   written through.
-- The release archives are built by GitHub Actions from the tagged commit, with
-  [build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations):
-  mise checks it when it installs dotfiles, and `gh attestation verify <archive> --repo guettli/dotfiles`
-  shows it. `dotfiles update` of an install outside mise checks the release archive against the
+- The release archives are built by this repository's release workflow on GitHub Actions,
+  with [build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations):
+  mise checks it when it installs dotfiles, and `gh attestation verify <archive> --repo
+  guettli/dotfiles` shows it. (The workflow runs after CI on main, so the attestation names
+  main, not the tag.) `dotfiles update` of an install outside mise checks the release archive against the
   release's `checksums.txt`.
 
 ## Without installing

@@ -23,6 +23,16 @@ func (d *doctor) ok(format string, a ...any) {
 func (d *doctor) warn(fix string, format string, a ...any) {
 	d.problems++
 	fmt.Printf("⚠️  "+format+"\n", a...)
+	printFix(fix)
+}
+
+// hint suggests an improvement for a setup that works: not a problem.
+func (d *doctor) hint(fix string, format string, a ...any) {
+	fmt.Printf("💡 "+format+"\n", a...)
+	printFix(fix)
+}
+
+func printFix(fix string) {
 	if fix != "" {
 		for _, line := range strings.Split(fix, "\n") {
 			fmt.Printf("     %s\n", line)
@@ -86,7 +96,7 @@ func checkInstall(d *doctor, homeDir string) {
 		d.warn(fix, "%s", problem)
 	}
 	if installedWith(exe) == dotfilesMiseToolGo {
-		d.warn(switchToReleaseHint, "mise builds dotfiles with Go (%s). Switch to the prebuilt release, it installs faster and needs no Go:", dotfilesMiseToolGo)
+		d.hint(switchToReleaseHint, "mise builds dotfiles with Go (%s). The prebuilt release installs faster and needs no Go; to switch:", dotfilesMiseToolGo)
 	}
 }
 

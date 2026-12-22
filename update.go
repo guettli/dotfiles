@@ -200,7 +200,10 @@ func installedByMise(exe string) bool {
 }
 
 // switchToReleaseHint tells a user of the former Go build how to switch.
-const switchToReleaseHint = "mise use -g " + dotfilesMiseTool + "\nmise unuse -g " + dotfilesMiseToolGo
+// `mise use` respects minimum_release_age, so it may install the previous
+// release: `dotfiles update` brings the newest one.
+const switchToReleaseHint = "mise use -g " + dotfilesMiseTool + "\nmise unuse -g " + dotfilesMiseToolGo +
+	"\ndotfiles update\nmise unuse -g go   # only if you don't use Go yourself"
 
 // updateWithMise lets mise update the program: replacing the binary inside
 // mise's install directory would leave mise with a wrong idea of the version.
@@ -218,8 +221,8 @@ func updateWithMise(tool string, noApply bool) int {
 	latest, latestErr := latestVersion()
 	if latestErr == nil && isNewer(latest, installed) {
 		// mise's `latest` skips releases younger than minimum_release_age
-		// (24 hours by default), and its version list from the Go proxy is
-		// cached. Install the release explicitly, which the age limit allows:
+		// (24 hours by default), and its version list (from GitHub or the Go
+		// proxy) is cached. Install the release explicitly, which the age limit allows:
 		// a "latest" request resolves to the newest installed version, so mise
 		// uses it from now on (checked on Windows with mise 2026.12).
 		fmt.Printf("⬇️  mise's `latest` doesn't offer dotfiles %s yet (by default mise skips releases younger than a day), installing it explicitly\n", latest)
@@ -247,7 +250,7 @@ func updateWithMise(tool string, noApply bool) int {
 		fmt.Printf("✅ dotfiles %s is the newest version.\n", installed)
 	}
 	if tool == dotfilesMiseToolGo {
-		fmt.Println("💡 mise builds dotfiles with Go. Switch to the prebuilt release, it installs faster and needs no Go:")
+		fmt.Println("💡 mise builds dotfiles with Go. The prebuilt release installs faster and needs no Go; to switch:")
 		fmt.Println("    " + strings.ReplaceAll(switchToReleaseHint, "\n", "\n    "))
 	}
 	if noApply {
