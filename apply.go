@@ -244,9 +244,11 @@ func runApplyOrDiff(command string, args []string) int {
 	// E.g. Homebrew's installer tells bash users to create a ~/.bash_profile
 	// with only `brew shellenv`: then a new macOS Terminal has none of the
 	// setup, and doctor isn't even on the PATH there to say so.
-	if name, _ := bashLoginFile(homeDir); userConfig.Shell == "bash" && name != "" {
-		warnBashLoginFile(&doctor{}, name)
-		fmt.Println()
+	if userConfig.Shell == "bash" {
+		if name, loads := bashLoginFile(homeDir); name != "" && !loads {
+			warnBashLoginFile(&doctor{}, name)
+			fmt.Println()
+		}
 	}
 	if windowsNativeShell() {
 		fmt.Printf("ℹ️  %s.\n", windowsNativeShellNote)

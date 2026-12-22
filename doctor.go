@@ -126,8 +126,10 @@ func checkShell(d *doctor, cfg UserConfig) {
 	// ~/.bash_profile instead of ~/.bashrc. It must load ~/.bashrc, or the
 	// setup is missing there.
 	home, _ := os.UserHomeDir()
-	if name, found := bashLoginFile(home); found {
-		warnBashLoginFile(d, name)
+	if name, loads := bashLoginFile(home); name != "" {
+		if !loads {
+			warnBashLoginFile(d, name)
+		}
 		return
 	}
 	// None exists. On Linux, terminals start non-login shells, which read
@@ -141,26 +143,20 @@ func checkShell(d *doctor, cfg UserConfig) {
 }
 
 // bashLoginFile returns the file login shells of bash read (bash reads only
-// the first one that exists), and whether one exists. name is "" if it loads
-// ~/.bashrc.
-func bashLoginFile(homeDir string) (name string, found bool) {
+// the first one that exists; "" if none), and whether it loads ~/.bashrc.
+func bashLoginFile(homeDir string) (name string, loadsBashrc bool) {
 	for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
 		b, err := os.ReadFile(filepath.Join(homeDir, name))
 		if err != nil {
 			continue
 		}
-		if bytes.Contains(b, []byte(".bashrc")) {
-			return "", true
-		}
-		return name, true
+		return name, bytes.Contains(b, []byte(".bashrc"))
 	}
 	return "", false
 }
 
+// warnBashLoginFile: name is a login file that does not load ~/.bashrc.
 func warnBashLoginFile(d *doctor, name string) {
-	if name == "" {
-		return
-	}
 	d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' >> ~/"+name,
 		"~/%s does not load ~/.bashrc, so login shells miss the setup", name)
 }
