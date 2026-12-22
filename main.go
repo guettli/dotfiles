@@ -409,6 +409,46 @@ func ensureAntidote(homeDir string, command string) error {
 	return nil
 }
 
+// bundleZshPlugins does what ~/.zshrc does when plugins.txt is newer than
+// plugins.zsh: antidote downloads the plugins and writes plugins.zsh. Done
+// here, the first new terminal starts without cloning (and without network).
+func bundleZshPlugins(homeDir string) error {
+	zdir := filepath.Join(homeDir, ".config", "zsh")
+	plugins := filepath.Join(zdir, "plugins.txt")
+	static := filepath.Join(zdir, "plugins.zsh")
+	txt, err := os.Stat(plugins)
+	if err != nil {
+		return nil // no plugins.txt: nothing to bundle
+	}
+	if zs, err := os.Stat(static); err == nil && !txt.ModTime().After(zs.ModTime()) {
+		return nil
+	}
+	antidote := filepath.Join(homeDir, ".antidote", "antidote.zsh")
+	if !fileExists(antidote) {
+		return nil
+	}
+	zsh, err := exec.LookPath("zsh")
+	if err != nil {
+		return nil // doctor says zsh is missing
+	}
+	fmt.Println("📦 Downloading the zsh plugins...")
+	// Forward slashes: MSYS2's zsh takes C:/... but not C:\...
+	cmd := exec.Command(zsh, "-c", `source "$1" && antidote bundle <"$2"`, "zsh",
+		filepath.ToSlash(antidote), filepath.ToSlash(plugins))
+	cmd.Stderr = os.Stderr
+	out, err := cmd.Output()
+	if err != nil {
+		return err
+	}
+	// Written only when complete: a broken plugins.zsh newer than
+	// plugins.txt would stop ~/.zshrc from trying again.
+	if err := writeFileAtomic(static, out, 0644); err != nil {
+		return err
+	}
+	fmt.Println("✅ zsh plugins downloaded")
+	return nil
+}
+
 const managedHeader = "# DO NOT EDIT\n" +
 	"# Managed by dotfiles: https://github.com/guettli/dotfiles\n\n"
 

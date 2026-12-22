@@ -193,6 +193,11 @@ func runApplyOrDiff(command string, args []string) int {
 	}
 
 	ensureCompletions(homeDir, userConfig.Shell, command)
+	if userConfig.Shell == "zsh" && command == "apply" {
+		if err := bundleZshPlugins(homeDir); err != nil {
+			fmt.Printf("⚠️ Could not download the zsh plugins (the first new terminal tries again): %v\n", err)
+		}
+	}
 	if needsBashProfile() && userConfig.Shell == "bash" {
 		if err := ensureBashProfile(homeDir, command); err != nil {
 			fmt.Printf("⚠️ Could not create ~/.bash_profile: %v\n", err)
@@ -234,6 +239,13 @@ func runApplyOrDiff(command string, args []string) int {
 	fmt.Println()
 	if home := wrongWindowsHome(homeDir); home != "" {
 		(&doctor{}).warn(windowsHomeFix(homeDir), "HOME is %s, but dotfiles wrote to %s: your shell won't read the files", home, homeDir)
+		fmt.Println()
+	}
+	// E.g. Homebrew's installer tells bash users to create a ~/.bash_profile
+	// with only `brew shellenv`: then a new macOS Terminal has none of the
+	// setup, and doctor isn't even on the PATH there to say so.
+	if name, _ := bashLoginFile(homeDir); userConfig.Shell == "bash" && name != "" {
+		warnBashLoginFile(&doctor{}, name)
 		fmt.Println()
 	}
 	if windowsNativeShell() {

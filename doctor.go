@@ -126,16 +126,9 @@ func checkShell(d *doctor, cfg UserConfig) {
 	// ~/.bash_profile instead of ~/.bashrc. It must load ~/.bashrc, or the
 	// setup is missing there.
 	home, _ := os.UserHomeDir()
-	for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
-		b, err := os.ReadFile(filepath.Join(home, name))
-		if err != nil {
-			continue
-		}
-		if !bytes.Contains(b, []byte(".bashrc")) {
-			d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' >> ~/"+name,
-				"~/%s does not load ~/.bashrc, so login shells miss the setup", name)
-		}
-		return // bash reads only the first one that exists
+	if name, found := bashLoginFile(home); found {
+		warnBashLoginFile(d, name)
+		return
 	}
 	// None exists. On Linux, terminals start non-login shells, which read
 	// ~/.bashrc. macOS Terminal and MSYS2 terminals start login shells, and
@@ -145,6 +138,31 @@ func checkShell(d *doctor, cfg UserConfig) {
 		d.warn("dotfiles apply   (creates a ~/.bash_profile that loads ~/.bashrc)",
 			"there is no ~/.bash_profile, so the login shells of new terminals do not load ~/.bashrc")
 	}
+}
+
+// bashLoginFile returns the file login shells of bash read (bash reads only
+// the first one that exists), and whether one exists. name is "" if it loads
+// ~/.bashrc.
+func bashLoginFile(homeDir string) (name string, found bool) {
+	for _, name := range []string{".bash_profile", ".bash_login", ".profile"} {
+		b, err := os.ReadFile(filepath.Join(homeDir, name))
+		if err != nil {
+			continue
+		}
+		if bytes.Contains(b, []byte(".bashrc")) {
+			return "", true
+		}
+		return name, true
+	}
+	return "", false
+}
+
+func warnBashLoginFile(d *doctor, name string) {
+	if name == "" {
+		return
+	}
+	d.warn("echo '[ -f ~/.bashrc ] && . ~/.bashrc' >> ~/"+name,
+		"~/%s does not load ~/.bashrc, so login shells miss the setup", name)
 }
 
 func checkLoginShell(d *doctor, cfg UserConfig) {

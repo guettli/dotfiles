@@ -38,6 +38,8 @@ mise exec -- dotfiles apply </dev/null
 export PATH="$mise_data/shims:$PATH"
 
 grep -q "shell = \"$sh\"" "$HOME/.config/dotfiles/config.toml"
+# apply downloaded the zsh plugins: the first terminal doesn't clone them.
+if [ "$sh" = zsh ]; then test -s "$HOME/.config/zsh/plugins.zsh"; fi
 # bash is always configured; zsh only when chosen.
 test -e "$HOME/.bashrc"
 if [ "$sh" = bash ]; then test ! -e "$HOME/.zshrc"; fi
