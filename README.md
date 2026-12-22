@@ -272,7 +272,7 @@ go run . apply
 ```
 
 `test/e2e.sh` installs mise and then the pushed commit into a fresh machine, as the
-[Install](#install) section says (CI runs it in Ubuntu and Fedora containers, on macOS,
+[Install](#install) section says (CI runs it in Ubuntu and Fedora containers, on macOS (Apple Silicon and Intel),
 and on Windows in Git Bash and MSYS2 UCRT64). Every push to main is released: it gets the next patch version and
 [GoReleaser](https://goreleaser.com/) builds the binaries. Push a `v*` tag yourself for a
 minor or major version.

@@ -1,6 +1,7 @@
 name: macOS
 # A Mac on demand, for people and agents without one: runs a script in bash
-# or zsh on a fresh macos-latest (Apple Silicon) or macos-15-intel runner, and optionally opens an SSH session.
+# or zsh on a fresh macos-latest (Apple Silicon) or macos-15-intel runner,
+# and optionally opens an SSH session.
 # Start it with test/macos.sh, see "Testing on Windows and macOS" in README.md.
 run-name: "macOS ${{ inputs.arch }} ${{ inputs.shell }} ${{ github.ref_name }} ${{ inputs.id }}"
 
