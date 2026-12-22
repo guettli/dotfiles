@@ -15,7 +15,8 @@ You get:
   repositories, and `prek` pre-commit hooks
 
 It changes only your user account. It needs no root and no `sudo`, and you can undo it with
-`dotfiles uninstall` (then `mise unuse -g go:github.com/guettli/dotfiles`).
+`dotfiles uninstall` (then `mise unuse -g github:guettli/dotfiles`, or
+`go:github.com/guettli/dotfiles` if you installed it that way).
 
 ## Install
 
@@ -32,16 +33,16 @@ On Windows, see [Windows](#windows): the `mise.run` script doesn't support Windo
 **2. Install dotfiles:**
 
 ```bash
-mise use -g go go:github.com/guettli/dotfiles
+mise use -g github:guettli/dotfiles
 mise exec -- dotfiles apply   # asks for your name and email first
 ```
 
 Without questions, e.g. for a script: `mise exec -- dotfiles init --name "Jane Doe" --email
 jane@example.com` before `apply`.
 
-mise builds dotfiles from source with Go, so `go` is in the command; leave it out if you
-already have Go. You need `curl`, and `git` (dotfiles configures it and clones with it). `mise exec --` is only needed in this terminal: the
-new shell config activates mise. Open a new terminal afterwards, and run:
+mise downloads the release binary for your system from GitHub. You need `curl`, and `git`
+(dotfiles configures it and clones with it). `mise exec --` is only needed in this terminal:
+the new shell config activates mise. Open a new terminal afterwards, and run:
 
 ```bash
 dotfiles tips     # what the new shell can do
@@ -58,8 +59,19 @@ On Ubuntu, `sudo apt-get install bash-completion` gives you completion for more 
 `dotfiles update` keeps it working. To switch to mise (`dotfiles doctor` shows this too):
 
 ```bash
-mise use -g go go:github.com/guettli/dotfiles
+mise use -g github:guettli/dotfiles
 rm ~/.local/bin/dotfiles
+```
+
+**Installed with `mise use -g go go:github.com/guettli/dotfiles`?** mise built it with Go.
+`dotfiles update` keeps it working; to switch to the prebuilt release (`dotfiles doctor`
+shows this too):
+
+```bash
+mise use -g github:guettli/dotfiles
+mise unuse -g go:github.com/guettli/dotfiles
+dotfiles update   # mise use installs only releases older than a day
+mise unuse -g go  # only if you don't use Go yourself
 ```
 
 ### Windows
@@ -97,7 +109,7 @@ Try it in a throwaway container. It does not touch your machine:
 ```bash
 docker run --rm -it ubuntu:24.04 bash -c \
   'apt-get update && apt-get install -y curl git && curl -fsSL https://mise.run | sh &&
-   export PATH=$HOME/.local/bin:$PATH && mise use -g go go:github.com/guettli/dotfiles &&
+   export PATH=$HOME/.local/bin:$PATH && mise use -g github:guettli/dotfiles &&
    mise exec -- dotfiles apply && exec bash'
 ```
 
@@ -241,9 +253,12 @@ read `~/.config/git/config`.
 - Files that existed before dotfiles (your old `~/.bashrc`) are moved to the backup directory,
   not deleted. `dotfiles uninstall` restores them. Symlinks (GNU stow) are moved as links, never
   written through.
-- Go checks the downloaded source against the Go checksum database (sum.golang.org).
-  `dotfiles update` of an install outside mise checks the release archive against the release's
-  `checksums.txt`.
+- The release archives are built by this repository's release workflow on GitHub Actions,
+  with [build provenance](https://docs.github.com/en/actions/security-for-github-actions/using-artifact-attestations):
+  mise checks it when it installs dotfiles, and `gh attestation verify <archive> --repo
+  guettli/dotfiles` shows it. (The workflow runs after CI on main, so the attestation names
+  main, not the tag.) `dotfiles update` of an install outside mise checks the release archive against the
+  release's `checksums.txt`.
 
 ## Without installing
 
@@ -272,10 +287,12 @@ go run . apply
 ```
 
 `test/e2e.sh` installs mise and then the pushed commit into a fresh machine, as the
-[Install](#install) section says (CI runs it in Ubuntu and Fedora containers, on Apple Silicon and Intel Macs,
-and on Windows in Git Bash and MSYS2 UCRT64). Every push to main is released: it gets the next patch version and
-[GoReleaser](https://goreleaser.com/) builds the binaries. Push a `v*` tag yourself for a
-minor or major version.
+[Install](#install) section says, but built with Go (`go:github.com/guettli/dotfiles@<commit>`),
+because a commit has no release binaries. CI runs it in Ubuntu and Fedora containers, on Apple Silicon and Intel
+Macs, and on Windows in Git Bash and MSYS2 UCRT64. Every push to main is released: it gets the next
+patch version, [GoReleaser](https://goreleaser.com/) builds the binaries, and CI installs them
+with `mise use -g github:guettli/dotfiles@<version>` on Linux, macOS and Windows. Push a `v*`
+tag yourself for a minor or major version.
 
 ### Testing on Windows and macOS
 

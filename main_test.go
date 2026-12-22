@@ -184,15 +184,20 @@ email = "j@acme.com"
 func TestInstalledByMise(t *testing.T) {
 	for _, tc := range []struct {
 		exe  string
-		want bool
+		want string
 	}{
-		{"/home/me/.local/share/mise/installs/go-github-com-guettli-dotfiles/0.1.10/bin/dotfiles", true},
-		{"/data/mise/installs/go-github-com-guettli-dotfiles/latest/bin/dotfiles", true},
-		{"/home/me/.local/bin/dotfiles", false},
-		{"/home/me/go/bin/dotfiles", false},
+		{"/home/me/.local/share/mise/installs/github-guettli-dotfiles/0.1.23/dotfiles", dotfilesMiseTool},
+		{"/data/mise/installs/github-guettli-dotfiles/latest/dotfiles", dotfilesMiseTool},
+		{"/home/me/.local/share/mise/installs/go-github-com-guettli-dotfiles/0.1.10/bin/dotfiles", dotfilesMiseToolGo},
+		{"/data/mise/installs/go-github-com-guettli-dotfiles/latest/bin/dotfiles", dotfilesMiseToolGo},
+		{"/home/me/.local/bin/dotfiles", ""},
+		{"/home/me/go/bin/dotfiles", ""},
 	} {
-		if got := installedByMise(tc.exe); got != tc.want {
-			t.Errorf("installedByMise(%q) = %v, want %v", tc.exe, got, tc.want)
+		if got := installedWith(tc.exe); got != tc.want {
+			t.Errorf("installedWith(%q) = %q, want %q", tc.exe, got, tc.want)
+		}
+		if got := installedByMise(tc.exe); got != (tc.want != "") {
+			t.Errorf("installedByMise(%q) = %v", tc.exe, got)
 		}
 	}
 }
@@ -238,7 +243,7 @@ func TestLegacyInstallHint(t *testing.T) {
 	if p, fix := legacyInstallHint(home, miseExe); !strings.Contains(p, "left over") || fix != "rm "+legacy {
 		t.Errorf("running from mise: got %q, %q", p, fix)
 	}
-	if p, fix := legacyInstallHint(home, legacy); !strings.Contains(p, "Switch to mise") || !strings.Contains(fix, "mise use -g go "+dotfilesMiseTool) {
+	if p, fix := legacyInstallHint(home, legacy); !strings.Contains(p, "Switch to mise") || !strings.Contains(fix, "mise use -g "+dotfilesMiseTool+"\n") {
 		t.Errorf("running the old program: got %q, %q", p, fix)
 	}
 }

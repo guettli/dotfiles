@@ -115,14 +115,13 @@ func runUpdate(args []string) int {
 		fmt.Println("    go run github.com/guettli/dotfiles@latest apply")
 		return 0
 	}
-	if installedByMise(exe) {
-		return updateWithMise(*noApply)
+	if tool := installedWith(exe); tool != "" {
+		return updateWithMise(tool, *noApply)
 	}
 	if runtime.GOOS == "windows" {
-		// No Windows release archives, and Windows can't replace a running
-		// program.
+		// Windows can't replace a running program.
 		fmt.Printf("dotfiles (%s) was not installed with mise. Install it with mise, it updates it:\n", exe)
-		fmt.Printf("    mise use -g go %s\n", dotfilesMiseTool)
+		fmt.Printf("    mise use -g %s\n", dotfilesMiseTool)
 		fmt.Println("Or, if you installed it with `go install`, run that again:")
 		fmt.Println("    go install github.com/guettli/dotfiles@latest")
 		return 1
@@ -175,22 +174,43 @@ func resolveProgram(exe string) string {
 	return exe
 }
 
-// dotfilesMiseTool is the mise tool name of the recommended install
-// (`mise use -g go:github.com/guettli/dotfiles`).
-const dotfilesMiseTool = "go:github.com/guettli/dotfiles"
+// The mise tool names of dotfiles. The recommended install downloads the
+// release binary (`mise use -g github:guettli/dotfiles`); the former one
+// built it with Go.
+const (
+	dotfilesMiseTool   = "github:guettli/dotfiles"
+	dotfilesMiseToolGo = "go:github.com/guettli/dotfiles"
+)
 
-// installedByMise reports whether exe was installed by mise's go backend,
-// which keeps it in <mise data dir>/installs/go-github-com-guettli-dotfiles/.
-func installedByMise(exe string) bool {
-	return strings.Contains(filepath.ToSlash(exe), "/installs/go-github-com-guettli-dotfiles/")
+// installedWith returns the mise tool that installed exe, "" if mise didn't. mise
+// keeps it in <mise data dir>/installs/<tool name with "-" for ":", "/" and ".">/.
+func installedWith(exe string) string {
+	p := filepath.ToSlash(exe)
+	if strings.Contains(p, "/installs/github-guettli-dotfiles/") {
+		return dotfilesMiseTool
+	}
+	if strings.Contains(p, "/installs/go-github-com-guettli-dotfiles/") {
+		return dotfilesMiseToolGo
+	}
+	return ""
 }
+
+func installedByMise(exe string) bool {
+	return installedWith(exe) != ""
+}
+
+// switchToReleaseHint tells a user of the former Go build how to switch.
+// `mise use` respects minimum_release_age, so it may install the previous
+// release: `dotfiles update` brings the newest one.
+const switchToReleaseHint = "mise use -g " + dotfilesMiseTool + "\nmise unuse -g " + dotfilesMiseToolGo +
+	"\ndotfiles update\nmise unuse -g go   # only if you don't use Go yourself"
 
 // updateWithMise lets mise update the program: replacing the binary inside
 // mise's install directory would leave mise with a wrong idea of the version.
-func updateWithMise(noApply bool) int {
+func updateWithMise(tool string, noApply bool) int {
 	current := getVersion()
-	if code := runCmd("mise", "upgrade", dotfilesMiseTool); code != 0 {
-		fmt.Printf("❌ mise upgrade %s failed\n", dotfilesMiseTool)
+	if code := runCmd("mise", "upgrade", tool); code != 0 {
+		fmt.Printf("❌ mise upgrade %s failed\n", tool)
 		return code
 	}
 	exe, installed, err := miseDotfiles(current)
@@ -201,12 +221,12 @@ func updateWithMise(noApply bool) int {
 	latest, latestErr := latestVersion()
 	if latestErr == nil && isNewer(latest, installed) {
 		// mise's `latest` skips releases younger than minimum_release_age
-		// (24 hours by default), and its version list from the Go proxy is
-		// cached. Install the release explicitly, which the age limit allows:
+		// (24 hours by default), and its version list (from GitHub or the Go
+		// proxy) is cached. Install the release explicitly, which the age limit allows:
 		// a "latest" request resolves to the newest installed version, so mise
 		// uses it from now on (checked on Windows with mise 2026.12).
 		fmt.Printf("⬇️  mise's `latest` doesn't offer dotfiles %s yet (by default mise skips releases younger than a day), installing it explicitly\n", latest)
-		spec := dotfilesMiseTool + "@" + strings.TrimPrefix(latest, "v")
+		spec := tool + "@" + strings.TrimPrefix(latest, "v")
 		if code := runCmd("mise", "install", spec); code != 0 {
 			fmt.Printf("❌ mise install %s failed\n", spec)
 			return code
@@ -222,12 +242,16 @@ func updateWithMise(noApply bool) int {
 		fmt.Printf("dotfiles %s (could not check for a newer release: %v)\n", installed, latestErr)
 	case isNewer(latest, installed):
 		// Installed, but not used: the mise config asks for another version.
-		fmt.Printf("⚠️  dotfiles %s is installed, but mise uses %s. Check that %s is not pinned\n", latest, installed, dotfilesMiseTool)
+		fmt.Printf("⚠️  dotfiles %s is installed, but mise uses %s. Check that %s is not pinned\n", latest, installed, tool)
 		fmt.Println("   to an older version in your mise config (mise ls dotfiles shows where).")
 	case installed != current:
 		fmt.Printf("✅ Updated dotfiles %s -> %s\n", current, installed)
 	default:
 		fmt.Printf("✅ dotfiles %s is the newest version.\n", installed)
+	}
+	if tool == dotfilesMiseToolGo {
+		fmt.Println("💡 mise builds dotfiles with Go. The prebuilt release installs faster and needs no Go; to switch:")
+		fmt.Println("    " + strings.ReplaceAll(switchToReleaseHint, "\n", "\n    "))
 	}
 	if noApply {
 		return 0

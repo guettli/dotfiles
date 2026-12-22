@@ -42,9 +42,13 @@ func TestResolveProgramThroughJunction(t *testing.T) {
 }
 
 func TestInstalledByMiseWindowsPath(t *testing.T) {
-	exe := `C:\Users\me\AppData\Local\mise\installs\go-github-com-guettli-dotfiles\latest\bin\dotfiles.exe`
-	if !installedByMise(exe) {
-		t.Errorf("installedByMise(%q) = false", exe)
+	for exe, want := range map[string]string{
+		`C:\Users\me\AppData\Local\mise\installs\github-guettli-dotfiles\latest\dotfiles.exe`:            dotfilesMiseTool,
+		`C:\Users\me\AppData\Local\mise\installs\go-github-com-guettli-dotfiles\latest\bin\dotfiles.exe`: dotfilesMiseToolGo,
+	} {
+		if got := installedWith(exe); got != want {
+			t.Errorf("installedWith(%q) = %q, want %q", exe, got, want)
+		}
 	}
 }
 

@@ -23,6 +23,16 @@ func (d *doctor) ok(format string, a ...any) {
 func (d *doctor) warn(fix string, format string, a ...any) {
 	d.problems++
 	fmt.Printf("⚠️  "+format+"\n", a...)
+	printFix(fix)
+}
+
+// hint suggests an improvement for a setup that works: not a problem.
+func (d *doctor) hint(fix string, format string, a ...any) {
+	fmt.Printf("💡 "+format+"\n", a...)
+	printFix(fix)
+}
+
+func printFix(fix string) {
 	if fix != "" {
 		for _, line := range strings.Split(fix, "\n") {
 			fmt.Printf("     %s\n", line)
@@ -85,6 +95,9 @@ func checkInstall(d *doctor, homeDir string) {
 	if problem != "" {
 		d.warn(fix, "%s", problem)
 	}
+	if installedWith(exe) == dotfilesMiseToolGo {
+		d.hint(switchToReleaseHint, "mise builds dotfiles with Go (%s). The prebuilt release installs faster and needs no Go; to switch:", dotfilesMiseToolGo)
+	}
 }
 
 // legacyInstallHint returns what to say about an old ~/.local/bin/dotfiles;
@@ -99,7 +112,7 @@ func legacyInstallHint(homeDir, exe string) (problem, fix string) {
 			"rm " + legacy
 	}
 	return fmt.Sprintf("%s was installed by the former install.sh. Switch to mise, then remove it:", tildePath(legacy)),
-		fmt.Sprintf("mise use -g go %s\nrm %s", dotfilesMiseTool, legacy)
+		fmt.Sprintf("mise use -g %s\nrm %s", dotfilesMiseTool, legacy)
 }
 
 func finishDoctor(d *doctor) int {
