@@ -164,7 +164,7 @@ email = "you@your-company.com"
 | --- | --- |
 | [mise](https://mise.jdx.dev/) | Installs and updates all the tools below |
 | [Starship](https://starship.rs/) | Prompt |
-| [Atuin](https://github.com/atuinsh/atuin) | Shell history search (Ctrl-R). History stays on your machine unless you run `atuin login` |
+| [Atuin](https://github.com/atuinsh/atuin) | Shell history search (Ctrl-R). History stays on your machine unless you run `atuin login`. Not on Intel Macs (no build): Ctrl-R is fzf's history search there |
 | [direnv](https://direnv.net/) | Per-project environment variables (`.envrc`, needs `direnv allow`) |
 | [fzf](https://github.com/junegunn/fzf) | Fuzzy finder |
 | [zoxide](https://github.com/ajeetdsouza/zoxide) | `z <dir>`: jump to directories |
@@ -272,7 +272,7 @@ go run . apply
 ```
 
 `test/e2e.sh` installs mise and then the pushed commit into a fresh machine, as the
-[Install](#install) section says (CI runs it in Ubuntu and Fedora containers, on macOS,
+[Install](#install) section says (CI runs it in Ubuntu and Fedora containers, on Apple Silicon and Intel Macs,
 and on Windows in Git Bash and MSYS2 UCRT64). Every push to main is released: it gets the next patch version and
 [GoReleaser](https://goreleaser.com/) builds the binaries. Push a `v*` tag yourself for a
 minor or major version.
@@ -310,12 +310,13 @@ SH
 test/macos.sh -s zsh /tmp/mac.sh               # login shell /bin/zsh, like a new Mac
 test/macos.sh /tmp/mac.sh                      # login shell /bin/bash (3.2)
 test/macos.sh -H runner /tmp/mac.sh            # the runner's HOME and environment (Homebrew, ...)
+test/macos.sh -a intel /tmp/mac.sh             # an Intel Mac instead of Apple Silicon
 ```
 
 **Windows** has `mise.exe` on the PATH (like after `winget install jdx.mise`), Git Bash,
 and MSYS2 UCRT64 if you choose it.
 
-**macOS** (Apple Silicon) starts like a new Mac: an empty HOME, only the system PATH and
+**macOS** (Apple Silicon, or Intel with `-a intel`) starts like a new Mac: an empty HOME, only the system PATH and
 almost no environment variables, without mise or Homebrew, so install mise first. `-s` runs
 the script with `/bin/zsh` or `/bin/bash` and makes it the login shell, which `dotfiles init`
 picks the shell from (a new Mac has zsh). A Terminal window starts a login shell:

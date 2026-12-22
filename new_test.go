@@ -581,15 +581,20 @@ func TestParseMiseToolsOS(t *testing.T) {
 	data := []byte(`[tools]
 bat = "0.26.1"
 eza = { version = "0.23.5", os = ["linux"] }
+atuin = { version = "18.24.8", os = ["linux", "macos/arm64", "windows/amd64"] }
 `)
 	for _, tc := range []struct {
-		os   string
-		want string
+		os, arch string
+		want     string
 	}{
-		{"linux", "bat@0.26.1 eza@0.23.5"},
-		{miseOS("darwin"), "bat@0.26.1"},
+		{"linux", "x64", "atuin@18.24.8 bat@0.26.1 eza@0.23.5"},
+		{"linux", "arm64", "atuin@18.24.8 bat@0.26.1 eza@0.23.5"},
+		{miseOS("darwin"), "arm64", "atuin@18.24.8 bat@0.26.1"},
+		{miseOS("darwin"), miseArch("amd64"), "bat@0.26.1"},
+		{"windows", miseArch("amd64"), "atuin@18.24.8 bat@0.26.1"},
+		{"windows", "arm64", "bat@0.26.1"},
 	} {
-		tools, err := parseMiseTools(data, tc.os)
+		tools, err := parseMiseTools(data, tc.os, tc.arch)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -598,7 +603,7 @@ eza = { version = "0.23.5", os = ["linux"] }
 			got = append(got, tool.String())
 		}
 		if strings.Join(got, " ") != tc.want {
-			t.Errorf("%s: got %v, want %s", tc.os, got, tc.want)
+			t.Errorf("%s/%s: got %v, want %s", tc.os, tc.arch, got, tc.want)
 		}
 	}
 }
@@ -609,15 +614,22 @@ func TestBaseToolsMacOS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	linux, _ := parseMiseTools(data, "linux")
-	mac, err := parseMiseTools(data, "macos")
+	linux, _ := parseMiseTools(data, "linux", "x64")
+	mac, err := parseMiseTools(data, "macos", "arm64")
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(mac) != len(linux)-1 || slices.ContainsFunc(mac, func(m miseTool) bool { return m.Name == "eza" }) {
 		t.Errorf("macOS tools: %v", mac)
 	}
-	win, err := parseMiseTools(data, "windows")
+	intel, err := parseMiseTools(data, "macos", "x64")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(intel) != len(mac)-1 || slices.ContainsFunc(intel, func(m miseTool) bool { return m.Name == "atuin" }) {
+		t.Errorf("Intel Mac tools: %v", intel)
+	}
+	win, err := parseMiseTools(data, "windows", "x64")
 	if err != nil {
 		t.Fatal(err)
 	}

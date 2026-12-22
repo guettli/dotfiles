@@ -3,7 +3,7 @@
 # workflow .github/workflows/windows.yml or macos.yml) and print its output.
 # test/windows.sh and test/macos.sh call this with -o.
 #
-#   test/remote.sh -o windows|macos [-s shell] [-H home] [-b branch] [--ssh] script-file
+#   test/remote.sh -o windows|macos [-s shell] [-H home] [-a arch] [-b branch] [--ssh] script-file
 #   echo 'uname -a' | test/macos.sh -
 #
 # -o        windows or macos
@@ -12,6 +12,7 @@
 # -H        home. Windows, MSYS2 only: windows (default, doctor's db_home fix)
 #           or default (/home/<user>). macOS: fresh (default: an empty HOME and
 #           only the system PATH, like a new Mac) or runner.
+# -a        macOS only: arm64 (default, Apple Silicon) or intel.
 # -b        branch to run on (default: the current one; it must be pushed).
 #           $DOTFILES_REF in the script is its commit, so
 #           `mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"` installs it.
@@ -23,18 +24,19 @@
 set -eu
 
 usage() {
-    echo "usage: $0 -o windows|macos [-s shell] [-H home] [-b branch] [--ssh] script-file|-" >&2
+    echo "usage: $0 -o windows|macos [-s shell] [-H home] [-a arch] [-b branch] [--ssh] script-file|-" >&2
     exit 2
 }
 
 os=
 shell=
 home=
+arch=
 branch=$(git rev-parse --abbrev-ref HEAD)
 ssh=false
 while [ $# -gt 0 ]; do
     case $1 in
-    -o | -s | -H | -b) [ $# -ge 2 ] || usage ;;
+    -o | -s | -H | -a | -b) [ $# -ge 2 ] || usage ;;
     esac
     case $1 in
     -o)
@@ -43,9 +45,10 @@ while [ $# -gt 0 ]; do
         os=$2; shift 2 ;;
     -s) shell=$2; shift 2 ;;
     -H) home=$2; shift 2 ;;
+    -a) arch=$2; shift 2 ;;
     -b) branch=$2; shift 2 ;;
     --ssh) ssh=true; shift ;;
-    -h | --help) sed -n '2,22p' "$0"; exit 0 ;;
+    -h | --help) sed -n '2,23p' "$0"; exit 0 ;;
     -) break ;;
     -*) echo "unknown option $1" >&2; exit 2 ;;
     *) break ;;
@@ -63,12 +66,14 @@ case $os in
 windows)
     choice -s "${shell:=git-bash}" git-bash msys2 pwsh
     choice -H "${home:=windows}" windows default
+    if [ -n "$arch" ]; then echo "windows: no -a" >&2; exit 2; fi
     set -- "$@" -- -f shell="$shell" -f msys2-home="$home"
     ;;
 macos)
     choice -s "${shell:=bash}" bash zsh
     choice -H "${home:=fresh}" fresh runner
-    set -- "$@" -- -f shell="$shell" -f home="$home"
+    choice -a "${arch:=arm64}" arm64 intel
+    set -- "$@" -- -f shell="$shell" -f home="$home" -f arch="$arch"
     ;;
 *) usage ;;
 esac
