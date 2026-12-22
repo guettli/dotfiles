@@ -1,8 +1,8 @@
 name: macOS
 # A Mac on demand, for people and agents without one: runs a script in bash
-# or zsh on a fresh macos-latest runner, and optionally opens an SSH session.
+# or zsh on a fresh macos-latest (Apple Silicon) or macos-15-intel runner, and optionally opens an SSH session.
 # Start it with test/macos.sh, see "Testing on Windows and macOS" in README.md.
-run-name: "macOS ${{ inputs.shell }} ${{ github.ref_name }} ${{ inputs.id }}"
+run-name: "macOS ${{ inputs.arch }} ${{ inputs.shell }} ${{ github.ref_name }} ${{ inputs.id }}"
 
 on:
   workflow_dispatch:
@@ -21,6 +21,11 @@ on:
         type: choice
         options: [fresh, runner]
         default: fresh
+      arch:
+        description: "arm64: Apple Silicon (macos-latest); intel: an Intel Mac (macos-15-intel, Homebrew in /usr/local)"
+        type: choice
+        options: [arm64, intel]
+        default: arm64
       ssh:
         description: Afterwards, open an SSH session (tmate) for the one who started the run
         type: boolean
@@ -35,7 +40,7 @@ permissions:
 
 jobs:
   macos:
-    runs-on: macos-latest
+    runs-on: ${{ inputs.arch == 'intel' && 'macos-15-intel' || 'macos-latest' }}
     timeout-minutes: 90
     env:
       MISE_GITHUB_TOKEN: ${{ github.token }}

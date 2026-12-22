@@ -310,12 +310,13 @@ SH
 test/macos.sh -s zsh /tmp/mac.sh               # login shell /bin/zsh, like a new Mac
 test/macos.sh /tmp/mac.sh                      # login shell /bin/bash (3.2)
 test/macos.sh -H runner /tmp/mac.sh            # the runner's HOME and environment (Homebrew, ...)
+test/macos.sh -a intel /tmp/mac.sh             # an Intel Mac instead of Apple Silicon
 ```
 
 **Windows** has `mise.exe` on the PATH (like after `winget install jdx.mise`), Git Bash,
 and MSYS2 UCRT64 if you choose it.
 
-**macOS** (Apple Silicon) starts like a new Mac: an empty HOME, only the system PATH and
+**macOS** (Apple Silicon, or Intel with `-a intel`) starts like a new Mac: an empty HOME, only the system PATH and
 almost no environment variables, without mise or Homebrew, so install mise first. `-s` runs
 the script with `/bin/zsh` or `/bin/bash` and makes it the login shell, which `dotfiles init`
 picks the shell from (a new Mac has zsh). A Terminal window starts a login shell:

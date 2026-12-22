@@ -13,7 +13,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest]
+        # macos-15-intel: Intel Macs (amd64), macos-latest is Apple Silicon.
+        os: [ubuntu-latest, macos-latest, macos-15-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
@@ -147,7 +148,12 @@ jobs:
       fail-fast: false
       matrix:
         shell: [zsh, detect]
-    runs-on: macos-latest
+        runner: [macos-latest]
+        include:
+          # An Intel Mac (amd64; Homebrew in /usr/local).
+          - shell: detect
+            runner: macos-15-intel
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 20
     env:
       MISE_GITHUB_TOKEN: ${{ github.token }}
