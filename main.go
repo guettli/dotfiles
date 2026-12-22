@@ -432,9 +432,8 @@ func bundleZshPlugins(homeDir string) error {
 		return nil // doctor says zsh is missing
 	}
 	fmt.Println("📦 Downloading the zsh plugins...")
-	// Forward slashes: MSYS2's zsh takes C:/... but not C:\...
 	cmd := exec.Command(zsh, "-c", `source "$1" && antidote bundle <"$2"`, "zsh",
-		filepath.ToSlash(antidote), filepath.ToSlash(plugins))
+		msysPath(antidote), msysPath(plugins))
 	cmd.Stderr = os.Stderr
 	out, err := cmd.Output()
 	if err != nil {
@@ -447,6 +446,19 @@ func bundleZshPlugins(homeDir string) error {
 	}
 	fmt.Println("✅ zsh plugins downloaded")
 	return nil
+}
+
+// msysPath turns a Windows path into one MSYS2 programs take (C:\Users\me ->
+// /c/Users/me; they read C:/Users/me as a relative path).
+func msysPath(p string) string {
+	if runtime.GOOS != "windows" {
+		return p
+	}
+	out, err := exec.Command("cygpath", "-u", p).Output()
+	if err != nil {
+		return filepath.ToSlash(p)
+	}
+	return strings.TrimSpace(string(out))
 }
 
 const managedHeader = "# DO NOT EDIT\n" +
