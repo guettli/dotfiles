@@ -464,3 +464,26 @@ func TestMacBashCompletionFix(t *testing.T) {
 		}
 	}
 }
+
+func TestBashLoginFile(t *testing.T) {
+	home := t.TempDir()
+	if name, _ := bashLoginFile(home); name != "" {
+		t.Errorf("empty home: %q", name)
+	}
+	// Homebrew's installer: only brew shellenv.
+	write := func(name, content string) {
+		if err := os.WriteFile(filepath.Join(home, name), []byte(content), 0644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".profile", "[ -f ~/.bashrc ] && . ~/.bashrc\n")
+	write(".bash_profile", `eval "$(/opt/homebrew/bin/brew shellenv)"`+"\n")
+	// bash reads only ~/.bash_profile, not ~/.profile.
+	if name, loads := bashLoginFile(home); name != ".bash_profile" || loads {
+		t.Errorf("brew-only .bash_profile: %q, %v", name, loads)
+	}
+	write(".bash_profile", bashProfile)
+	if name, loads := bashLoginFile(home); name != ".bash_profile" || !loads {
+		t.Errorf("our .bash_profile: %q, %v", name, loads)
+	}
+}
