@@ -47,16 +47,19 @@ case $- in
 esac
 
 if [ "$is_interactive" = true ]; then
+    # mise first: it puts the tools on PATH. The shims directory above is
+    # mise's on Linux and macOS only (Windows: %LOCALAPPDATA%\mise), so
+    # without this atuin and starship are not found there.
+    if command -v mise >/dev/null; then
+        eval "$(mise activate $shell_type)"
+    fi
+
     # External Tool Initializations
     if command -v atuin >/dev/null; then
         eval "$(atuin init $shell_type --disable-up-arrow)"
     fi
     if command -v starship >/dev/null; then
         eval "$(starship init $shell_type)"
-    fi
-
-    if command -v mise >/dev/null; then
-        eval "$(mise activate $shell_type)"
     fi
 
     # `z foo` jumps to the most used directory matching "foo".
