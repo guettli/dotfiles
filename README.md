@@ -187,8 +187,11 @@ which `apply` deploys to `~/.config/mise/conf.d/dotfiles.toml` before it runs `m
 Your own tools (`mise use -g`) go to `~/.config/mise/config.toml`, which dotfiles never touches.
 
 Older versions also installed bat, eza, zoxide, tealdeer and lazygit. `dotfiles apply` removes
-them now; to keep one, install it as your own tool: `mise use -g zoxide` (zoxide's `z` also
-needs `eval "$(zoxide init bash)"` in `~/.bashrc.local`).
+them now, unless your own config declares them. To keep one, declare it with `mise use -g`, e.g.
+`mise use -g zoxide`. zoxide's `z` also needs `eval "$(zoxide init bash)"` in `~/.bashrc.local`
+(zsh: `eval "$(zoxide init zsh)"` in `~/.zshrc.local`). tealdeer on macOS: dotfiles no longer
+sets `TEALDEER_CONFIG_DIR="$HOME/.config/tealdeer"`; add it to `~/.config/shell/local.sh` to
+keep that config location.
 
 The versions are pinned. [Renovate](renovate.json5) opens a weekly PR when new versions are out,
 at least 14 days old. Every merge to main is released, and `dotfiles update` brings the new

@@ -325,7 +325,11 @@ func removeFormerConfigs(homeDir, cacheDir string) {
 		}
 		if err := uninstallFile(c, cacheDir); err != nil {
 			fmt.Printf("⚠️ %s: %v\n", tildePath(c.Destination), err)
+			continue
 		}
+		// A file edited by hand is kept and now belongs to the user: forget
+		// it, so the next apply doesn't report it again.
+		_ = os.Remove(cacheFileFor(c, cacheDir))
 	}
 }
 

@@ -75,7 +75,7 @@ if [[ $- == *i* ]]; then
                 cd) fzf --preview 'ls -la {}' "$@" ;;
                 export | unset) fzf --preview "eval 'echo \$'{}" "$@" ;;
                 ssh) fzf --preview 'dig {}' "$@" ;;
-                *) fzf --preview 'head -200 {}' "$@" ;;
+                *) fzf --preview '[ -d {} ] && ls -la {} || head -n 200 {}' "$@" ;;
             esac
         }
     fi

@@ -904,7 +904,7 @@ func TestRemoveFormerConfigs(t *testing.T) {
 		if edited != (err == nil) {
 			t.Errorf("edited=%v: stat %s: %v", edited, c.Destination, err)
 		}
-		if _, err := os.Stat(cacheFileFor(c, cacheDir)); !edited && !os.IsNotExist(err) {
+		if _, err := os.Stat(cacheFileFor(c, cacheDir)); !os.IsNotExist(err) {
 			t.Errorf("cache file still there: %v", err)
 		}
 	}
