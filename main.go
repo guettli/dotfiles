@@ -243,6 +243,12 @@ func runMise(command string) error {
 	return nil
 }
 
+// formerMiseTools are tool names the base set used before. Pruning them
+// removes their installs, unless the user's own config still uses them.
+var formerMiseTools = []string{
+	"atuin", // now github:atuinsh/atuin
+}
+
 // pruneOldVersions removes versions of the base tools which no config uses any
 // more, so the weekly Renovate bumps don't pile up. `mise prune` keeps every
 // version a tracked config (a project's mise.toml) still asks for. Failures
@@ -256,6 +262,7 @@ func pruneOldVersions() {
 	for _, t := range tools {
 		args = append(args, t.Name)
 	}
+	args = append(args, formerMiseTools...)
 	cmd := exec.Command("mise", args...)
 	if home, err := os.UserHomeDir(); err == nil {
 		cmd.Dir = home

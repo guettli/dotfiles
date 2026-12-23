@@ -176,7 +176,7 @@ email = "you@your-company.com"
 | --- | --- |
 | [mise](https://mise.jdx.dev/) | Installs and updates all the tools below |
 | [Starship](https://starship.rs/) | Prompt |
-| [Atuin](https://github.com/atuinsh/atuin) | Shell history search (Ctrl-R). History stays on your machine unless you run `atuin login`. Not on Intel Macs (no build): Ctrl-R is fzf's history search there |
+| [Atuin](https://github.com/atuinsh/atuin) | Shell history search (Ctrl-R). History stays on your machine unless you run `atuin login`. |
 | [direnv](https://direnv.net/) | Per-project environment variables (`.envrc`, needs `direnv allow`) |
 | [fzf](https://github.com/junegunn/fzf) | Fuzzy finder |
 | [zoxide](https://github.com/ajeetdsouza/zoxide) | `z <dir>`: jump to directories |

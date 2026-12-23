@@ -7,8 +7,9 @@
 # released, and `dotfiles update` brings the new versions to a machine.
 [tools]
 starship = "1.28.0"
-# atuin has no Intel Mac and no Windows arm64 builds.
-atuin = { version = "18.26.0", os = ["linux", "macos/arm64", "windows/x64"] }
+# From atuin's GitHub releases: mise's default for atuin (aqua) knows no Intel
+# Mac and no Windows arm64 build, which atuin has.
+"github:atuinsh/atuin" = "18.26.0"
 direnv = "2.38.2"
 # tmux has no Windows builds.
 tmux = { version = "3.8", os = ["linux", "macos"] }

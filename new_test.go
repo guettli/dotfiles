@@ -582,17 +582,18 @@ func TestParseMiseToolsOS(t *testing.T) {
 bat = "0.26.1"
 eza = { version = "0.23.5", os = ["linux"] }
 atuin = { version = "18.24.8", os = ["linux", "macos/arm64", "windows/amd64"] }
+"github:jdx/fnox" = { version = "1.2.3", platforms = { linux-x64 = { asset_pattern = "fnox-*-musl.tar.gz" } } }
 `)
 	for _, tc := range []struct {
 		os, arch string
 		want     string
 	}{
-		{"linux", "x64", "atuin@18.24.8 bat@0.26.1 eza@0.23.5"},
-		{"linux", "arm64", "atuin@18.24.8 bat@0.26.1 eza@0.23.5"},
-		{miseOS("darwin"), "arm64", "atuin@18.24.8 bat@0.26.1"},
-		{miseOS("darwin"), miseArch("amd64"), "bat@0.26.1"},
-		{"windows", miseArch("amd64"), "atuin@18.24.8 bat@0.26.1"},
-		{"windows", "arm64", "bat@0.26.1"},
+		{"linux", "x64", "atuin@18.24.8 bat@0.26.1 eza@0.23.5 github:jdx/fnox@1.2.3"},
+		{"linux", "arm64", "atuin@18.24.8 bat@0.26.1 eza@0.23.5 github:jdx/fnox@1.2.3"},
+		{miseOS("darwin"), "arm64", "atuin@18.24.8 bat@0.26.1 github:jdx/fnox@1.2.3"},
+		{miseOS("darwin"), miseArch("amd64"), "bat@0.26.1 github:jdx/fnox@1.2.3"},
+		{"windows", miseArch("amd64"), "atuin@18.24.8 bat@0.26.1 github:jdx/fnox@1.2.3"},
+		{"windows", "arm64", "bat@0.26.1 github:jdx/fnox@1.2.3"},
 	} {
 		tools, err := parseMiseTools(data, tc.os, tc.arch)
 		if err != nil {
@@ -626,7 +627,7 @@ func TestBaseToolsMacOS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(intel) != len(mac)-1 || slices.ContainsFunc(intel, func(m miseTool) bool { return m.Name == "atuin" }) {
+	if len(intel) != len(mac) {
 		t.Errorf("Intel Mac tools: %v", intel)
 	}
 	win, err := parseMiseTools(data, "windows", "x64")
