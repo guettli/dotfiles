@@ -15,6 +15,10 @@ cd "$(dirname "$0")/.."
 
 printf '# my old rc file\nalias old=yes\n' >"$rc"
 
+# A new terminal starts with this PATH: no mise shims or ~/.local/bin, the
+# shell config adds them (on Windows mise.exe is on it, like after winget).
+term_path=$PATH
+
 # Fresh install, non-interactive: mise, then dotfiles.
 case "$(uname -s)" in
 MINGW* | MSYS*)
@@ -62,7 +66,12 @@ newshell="-ic"
 mac=
 if [ "$(uname)" = Darwin ]; then mac=1; fi
 if [ -n "$windows$mac" ]; then newshell="-lic"; fi
-"$sh" "$newshell" "command -v $tools && type z && alias ll && command -v starship | grep -q /installs/" </dev/null
+PATH=$term_path "$sh" "$newshell" "command -v $tools && type z && alias ll && command -v starship | grep -q /installs/" </dev/null
+# ... and starship (the prompt) and atuin (Ctrl-R) are set up in it, not
+# only on PATH: their init exports these (not inherited from the terminal
+# the test runs in).
+PATH=$term_path env -u STARSHIP_SHELL -u ATUIN_SESSION -u ATUIN_SHLVL \
+    "$sh" "$newshell" 'test -n "$STARSHIP_SHELL" && test -n "$ATUIN_SESSION"' </dev/null
 
 # A second apply changes nothing.
 dotfiles apply </dev/null | tee "$HOME/apply2.log"
@@ -81,7 +90,7 @@ echo 'export FROM_INSTALLER=1' >>"$rc"
 dotfiles apply </dev/null
 grep -q FROM_INSTALLER "$rc.local"
 if grep -q FROM_INSTALLER "$rc"; then exit 1; fi
-test "$("$sh" "$newshell" 'echo $FROM_INSTALLER' </dev/null 2>/dev/null | tail -n1)" = 1
+test "$(PATH=$term_path "$sh" "$newshell" 'echo $FROM_INSTALLER' </dev/null 2>/dev/null | tail -n1)" = 1
 
 # git uses the configured identity.
 test "$(git config user.email)" = ci@example.com
