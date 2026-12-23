@@ -56,17 +56,16 @@ else
     grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
 fi
 
-# The new interactive shell has the tools (eza has no macOS builds), from
-# mise's activation (installs/), not only from the shims on this PATH.
-tools="dotfiles starship atuin zoxide fzf bat micro rg fd lazygit tldr prek"
-if [ "$(uname)" = Linux ]; then tools="$tools eza"; fi
+# The new interactive shell has the tools, from mise's activation
+# (installs/), not only from the shims on this PATH.
+tools="dotfiles starship atuin fzf micro rg fd prek"
 newshell="-ic"
 # Windows terminals (MSYS2, Git Bash) and macOS Terminal start login shells:
 # ~/.bash_profile.
 mac=
 if [ "$(uname)" = Darwin ]; then mac=1; fi
 if [ -n "$windows$mac" ]; then newshell="-lic"; fi
-PATH=$term_path "$sh" "$newshell" "command -v $tools && type z && alias ll && command -v starship | grep -q /installs/" </dev/null
+PATH=$term_path "$sh" "$newshell" "command -v $tools && alias ll && command -v starship | grep -q /installs/" </dev/null
 # ... and starship (the prompt) and atuin (Ctrl-R) are set up in it, not
 # only on PATH: their init exports these (not inherited from the terminal
 # the test runs in).

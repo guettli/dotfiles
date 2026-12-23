@@ -247,6 +247,11 @@ func runMise(command string) error {
 // removes their installs, unless the user's own config still uses them.
 var formerMiseTools = []string{
 	"atuin", // now github:atuinsh/atuin
+	"bat",
+	"eza",
+	"zoxide",
+	"tealdeer",
+	"lazygit",
 }
 
 // pruneOldVersions removes versions of the base tools which no config uses any

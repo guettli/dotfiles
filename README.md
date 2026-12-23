@@ -8,9 +8,7 @@ You get:
 - **Ctrl-R** searches every command you ever typed ([Atuin](https://github.com/atuinsh/atuin))
 - **a prompt that shows** the git branch, changes and Kubernetes context ([Starship](https://starship.rs/))
 - **Tab completion with a menu**, and `**<Tab>` fuzzy file search ([fzf](https://github.com/junegunn/fzf))
-- **`z proj`** jumps to `~/projects` ([zoxide](https://github.com/ajeetdsouza/zoxide))
-- **friendly tools:** `micro` (an editor where Ctrl-S saves), `lazygit`, `bat`, `eza`,
-  `rg`, `fd`, `tldr`
+- **friendly tools:** `micro` (an editor where Ctrl-S saves), `rg`, `fd`
 - **git set up for you:** your name and email, a separate work email for your company's
   repositories, and `prek` pre-commit hooks
 
@@ -179,18 +177,18 @@ email = "you@your-company.com"
 | [Atuin](https://github.com/atuinsh/atuin) | Shell history search (Ctrl-R). History stays on your machine unless you run `atuin login`. |
 | [direnv](https://direnv.net/) | Per-project environment variables (`.envrc`, needs `direnv allow`) |
 | [fzf](https://github.com/junegunn/fzf) | Fuzzy finder |
-| [zoxide](https://github.com/ajeetdsouza/zoxide) | `z <dir>`: jump to directories |
 | [micro](https://micro-editor.github.io/) | Simple terminal editor, the default `$EDITOR` |
-| [lazygit](https://github.com/jesseduffield/lazygit) | Git in the terminal |
-| [bat](https://github.com/sharkdp/bat), [eza](https://github.com/eza-community/eza) | `cat` and `ls` with colors (eza: Linux only, it has no macOS builds) |
 | [ripgrep](https://github.com/BurntSushi/ripgrep), [fd](https://github.com/sharkdp/fd) | Search text and files |
-| [tealdeer](https://github.com/tealdeer-rs/tealdeer) | `tldr <command>`: short examples |
 | [prek](https://github.com/j178/prek) | Runs `.pre-commit-config.yaml` hooks on commit |
 | [tmux](https://github.com/tmux/tmux) | Terminal multiplexer (not on Windows) |
 
 The base tools are declared in [`templates/mise/dotfiles.toml`](templates/mise/dotfiles.toml),
 which `apply` deploys to `~/.config/mise/conf.d/dotfiles.toml` before it runs `mise install`.
 Your own tools (`mise use -g`) go to `~/.config/mise/config.toml`, which dotfiles never touches.
+
+Older versions also installed bat, eza, zoxide, tealdeer and lazygit. `dotfiles apply` removes
+them now; to keep one, install it as your own tool: `mise use -g zoxide` (zoxide's `z` also
+needs `eval "$(zoxide init bash)"` in `~/.bashrc.local`).
 
 The versions are pinned. [Renovate](renovate.json5) opens a weekly PR when new versions are out,
 at least 14 days old. Every merge to main is released, and `dotfiles update` brings the new

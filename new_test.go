@@ -609,7 +609,8 @@ atuin = { version = "18.24.8", os = ["linux", "macos/arm64", "windows/amd64"] }
 	}
 }
 
-// The embedded template on macOS: everything except eza, which would need cargo.
+// The embedded template on macOS: the same tools as on Linux, and on Windows
+// all but tmux.
 func TestBaseToolsMacOS(t *testing.T) {
 	data, err := templatesFS.ReadFile("templates/mise/dotfiles.toml")
 	if err != nil {
@@ -620,7 +621,7 @@ func TestBaseToolsMacOS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(mac) != len(linux)-1 || slices.ContainsFunc(mac, func(m miseTool) bool { return m.Name == "eza" }) {
+	if len(mac) != len(linux) {
 		t.Errorf("macOS tools: %v", mac)
 	}
 	intel, err := parseMiseTools(data, "macos", "x64")
@@ -634,7 +635,7 @@ func TestBaseToolsMacOS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(win) != len(linux)-2 || slices.ContainsFunc(win, func(m miseTool) bool { return m.Name == "eza" || m.Name == "tmux" }) {
+	if len(win) != len(linux)-1 || slices.ContainsFunc(win, func(m miseTool) bool { return m.Name == "tmux" }) {
 		t.Errorf("Windows tools: %v", win)
 	}
 }
@@ -874,6 +875,37 @@ func TestMigrateLegacyConfigUnknownKey(t *testing.T) {
 		}
 		if !legacyConfigExists(home) {
 			t.Error("legacyConfigExists")
+		}
+	}
+}
+
+// apply removes a file an older version wrote, and keeps one edited by hand.
+func TestRemoveFormerConfigs(t *testing.T) {
+	for _, edited := range []bool{false, true} {
+		home := t.TempDir()
+		cacheDir := cacheDirFor(home)
+		c := formerConfigs(home)[0]
+		content := []byte("# managed\n")
+		for _, p := range []string{c.Destination, cacheFileFor(c, cacheDir)} {
+			if err := os.MkdirAll(filepath.Dir(p), 0755); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, content, 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if edited {
+			if err := os.WriteFile(c.Destination, []byte("mine\n"), 0644); err != nil {
+				t.Fatal(err)
+			}
+		}
+		removeFormerConfigs(home, cacheDir)
+		_, err := os.Stat(c.Destination)
+		if edited != (err == nil) {
+			t.Errorf("edited=%v: stat %s: %v", edited, c.Destination, err)
+		}
+		if _, err := os.Stat(cacheFileFor(c, cacheDir)); !edited && !os.IsNotExist(err) {
+			t.Errorf("cache file still there: %v", err)
 		}
 	}
 }
