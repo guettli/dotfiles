@@ -192,6 +192,10 @@ func runApplyOrDiff(command string, args []string) int {
 		}
 	}
 
+	if command == "apply" {
+		removeFormerConfigs(homeDir, cacheDir)
+	}
+
 	ensureCompletions(homeDir, userConfig.Shell, command)
 	if userConfig.Shell == "zsh" && command == "apply" {
 		if err := bundleZshPlugins(homeDir); err != nil {
@@ -302,6 +306,33 @@ func nonEmpty(paths ...string) []string {
 }
 
 // managedConfigs lists every file dotfiles writes for this user config.
+// formerConfigs are files older versions managed. apply and uninstall remove
+// them (and restore the user's file from before), unless edited by hand.
+func formerConfigs(homeDir string) []Config {
+	return []Config{
+		{
+			Source:      "templates/tealdeer/config.toml",
+			Destination: filepath.Join(homeDir, ".config", "tealdeer", "config.toml"),
+		},
+	}
+}
+
+// removeFormerConfigs removes the formerConfigs which apply wrote before.
+func removeFormerConfigs(homeDir, cacheDir string) {
+	for _, c := range formerConfigs(homeDir) {
+		if _, err := os.Stat(cacheFileFor(c, cacheDir)); err != nil {
+			continue // never written by dotfiles, or already removed
+		}
+		if err := uninstallFile(c, cacheDir); err != nil {
+			fmt.Printf("⚠️ %s: %v\n", tildePath(c.Destination), err)
+			continue
+		}
+		// A file edited by hand is kept and now belongs to the user: forget
+		// it, so the next apply doesn't report it again.
+		_ = os.Remove(cacheFileFor(c, cacheDir))
+	}
+}
+
 func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 	data := TemplateData{
 		User:          os.Getenv("USER"),
@@ -349,10 +380,6 @@ func managedConfigs(homeDir string, userConfig UserConfig) []Config {
 			Source:      "templates/direnv/direnv.toml",
 			Extra:       nonEmpty(profileFile(p, "direnv.toml")),
 			Destination: filepath.Join(homeDir, ".config", "direnv", "direnv.toml"),
-		},
-		{
-			Source:      "templates/tealdeer/config.toml",
-			Destination: filepath.Join(homeDir, ".config", "tealdeer", "config.toml"),
 		},
 		{
 			Source:      "templates/ripgrep/ripgreprc",

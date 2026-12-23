@@ -72,14 +72,10 @@ if [[ $- == *i* ]]; then
             shift
 
             case "$command" in
-                cd) if command -v eza >/dev/null; then
-                        fzf --preview 'eza --tree --color=always {} | head -200' "$@"
-                    else
-                        fzf --preview 'ls -la {}' "$@"
-                    fi ;;
+                cd) fzf --preview 'ls -la {}' "$@" ;;
                 export | unset) fzf --preview "eval 'echo \$'{}" "$@" ;;
                 ssh) fzf --preview 'dig {}' "$@" ;;
-                *) fzf --preview 'bat -n --color=always {}' "$@" ;;
+                *) fzf --preview '[ -d {} ] && ls -la {} || head -n 200 {}' "$@" ;;
             esac
         }
     fi

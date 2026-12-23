@@ -30,7 +30,7 @@ func runUninstall(args []string) int {
 	}
 	cfg.Shell = "zsh" // include the zsh files, whatever the shell is
 	cfg.Orgs = mergeOrgs(cfg.Orgs, cachedOrgNames(cacheDir))
-	configs := managedConfigs(homeDir, cfg)
+	configs := append(managedConfigs(homeDir, cfg), formerConfigs(homeDir)...)
 	if runtime.GOOS == "windows" {
 		// Versions before v0.1.17 wrote ~/.tmux.conf on Windows too.
 		tmux := tmuxConfig(homeDir)

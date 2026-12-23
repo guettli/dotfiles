@@ -37,8 +37,6 @@ else
 fi
 export LESS="-Ri"
 export RIPGREP_CONFIG_PATH="$HOME/.config/ripgrep/ripgreprc"
-# Same config location on macOS as on Linux.
-export TEALDEER_CONFIG_DIR="$HOME/.config/tealdeer"
 
 # Check if shell is interactive
 is_interactive=false
@@ -60,11 +58,6 @@ if [ "$is_interactive" = true ]; then
     fi
     if command -v starship >/dev/null; then
         eval "$(starship init $shell_type)"
-    fi
-
-    # `z foo` jumps to the most used directory matching "foo".
-    if command -v zoxide >/dev/null; then
-        eval "$(zoxide init $shell_type)"
     fi
 
     # Aliases
