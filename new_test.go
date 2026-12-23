@@ -626,7 +626,7 @@ func TestBaseToolsMacOS(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(intel) != len(mac)-1 || slices.ContainsFunc(intel, func(m miseTool) bool { return m.Name == "atuin" }) {
+	if len(intel) != len(mac) {
 		t.Errorf("Intel Mac tools: %v", intel)
 	}
 	win, err := parseMiseTools(data, "windows", "x64")

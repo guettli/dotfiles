@@ -52,12 +52,10 @@ else
     grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
 fi
 
-# The new interactive shell has the tools (eza has no macOS builds, atuin no
-# Intel Mac builds), from mise's activation (installs/), not only from the
-# shims on this PATH.
-tools="dotfiles starship zoxide fzf bat micro rg fd lazygit tldr prek"
+# The new interactive shell has the tools (eza has no macOS builds), from
+# mise's activation (installs/), not only from the shims on this PATH.
+tools="dotfiles starship atuin zoxide fzf bat micro rg fd lazygit tldr prek"
 if [ "$(uname)" = Linux ]; then tools="$tools eza"; fi
-if [ "$(uname)" != Darwin ] || [ "$(uname -m)" = arm64 ]; then tools="$tools atuin"; fi
 newshell="-ic"
 # Windows terminals (MSYS2, Git Bash) and macOS Terminal start login shells:
 # ~/.bash_profile.
