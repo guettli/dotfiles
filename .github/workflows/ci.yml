@@ -64,7 +64,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        image: ["ubuntu:24.04", "fedora:43"]
+        # 22.04: an older glibc (2.35), catches tools that need a newer one.
+        image: ["ubuntu:24.04", "ubuntu:22.04", "fedora:43"]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     container: ${{ matrix.image }}

@@ -8,8 +8,9 @@
 [tools]
 starship = "1.28.0"
 # From atuin's GitHub releases: mise's default for atuin (aqua) knows no Intel
-# Mac and no Windows arm64 build, which atuin has.
-"github:atuinsh/atuin" = "18.26.0"
+# Mac and no Windows arm64 build, which atuin has. On Linux the static musl
+# build, like aqua: the default glibc build needs glibc 2.39 (Ubuntu 24.04).
+"github:atuinsh/atuin" = { version = "18.27.0", platforms = { linux-x64 = { asset_pattern = "atuin-x86_64-unknown-linux-musl.tar.gz" }, linux-arm64 = { asset_pattern = "atuin-aarch64-unknown-linux-musl.tar.gz" } } }
 direnv = "2.38.2"
 # tmux has no Windows builds.
 tmux = { version = "3.8", os = ["linux", "macos"] }

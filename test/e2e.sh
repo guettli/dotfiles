@@ -66,6 +66,10 @@ mac=
 if [ "$(uname)" = Darwin ]; then mac=1; fi
 if [ -n "$windows$mac" ]; then newshell="-lic"; fi
 PATH=$term_path "$sh" "$newshell" "command -v $tools && alias ll && command -v starship | grep -q /installs/" </dev/null
+# They run (a binary built for a newer glibc fails here).
+for t in starship atuin fzf micro rg fd prek; do
+    PATH=$term_path "$sh" "$newshell" "$t --version" </dev/null >/dev/null || { echo "$t does not run"; exit 1; }
+done
 # ... and starship (the prompt) and atuin (Ctrl-R) are set up in it, not
 # only on PATH: their init exports these (not inherited from the terminal
 # the test runs in).
