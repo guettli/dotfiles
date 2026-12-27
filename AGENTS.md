@@ -1,5 +1,9 @@
 # Notes for agents
 
+- dotfiles is now shellenv (merge step 7, see guettli/shellenv's AGENTS.md):
+  every command installs shellenv with mise and runs it (`shellenv.go`).
+  The sandbox fleet runs `go run github.com/guettli/dotfiles@latest apply`
+  non-interactively, so this goes live on merge.
 - Build and test: `go test ./...`. The end-to-end test is `test/e2e.sh` (CI
   runs it on Linux, macOS and Windows, see `.github/workflows/ci.yml`).
 - **Windows and macOS:** you can run commands on a real Windows (Git Bash,
