@@ -1,17 +1,22 @@
 #!/bin/sh
-# End to end test on a fresh machine (CI runs it in Ubuntu and Fedora
-# containers, on macOS, and on Windows in Git Bash and MSYS2). It installs
-# like the README says: mise first, then dotfiles with `mise use -g go go:github.com/guettli/dotfiles@<ref>`.
-# DOTFILES_REF: the commit to install (it must be pushed to GitHub).
-# E2E_SHELL: bash or zsh, passed to init; unset: init detects the shell from
-# the login shell, which must then be bash (root in a container, the macOS
-# runner).
+# End to end test: dotfiles switches to shellenv. CI runs it in Ubuntu and
+# Fedora containers, on macOS, and on Windows in Git Bash and MSYS2.
+# DOTFILES_REF: the commit to test (it must be pushed to GitHub).
+# E2E_FROM:
+#   fresh     a fresh machine: dotfiles installed with mise like its README
+#             said, then `dotfiles init` and `dotfiles apply`
+#   existing  a machine set up with the last dotfiles release before the
+#             switch (DOTFILES_OLD), then the new one runs like on the sandbox
+#             fleet: `go run github.com/guettli/dotfiles@<ref> apply`
+# Both end with shellenv installed and set up, dotfiles gone, and a second
+# run that changes nothing.
 set -eux
 
 : "${DOTFILES_REF:?set DOTFILES_REF to a commit pushed to GitHub}"
-sh="${E2E_SHELL:-bash}"
-rc="$HOME/.${sh}rc"
-cd "$(dirname "$0")/.."
+from="${E2E_FROM:-fresh}"
+old="${DOTFILES_OLD:-0.1.32}"
+rc="$HOME/.bashrc"
+cd "$HOME"
 
 printf '# my old rc file\nalias old=yes\n' >"$rc"
 
@@ -19,99 +24,97 @@ printf '# my old rc file\nalias old=yes\n' >"$rc"
 # shell config adds them (on Windows mise.exe is on it, like after winget).
 term_path=$PATH
 
-# Fresh install, non-interactive: mise, then dotfiles.
+windows= mac=
 case "$(uname -s)" in
 MINGW* | MSYS*)
     # mise.run has no Windows build: CI installs mise.exe first (like winget).
     windows=1
-    mise_data="$(cygpath -u "$LOCALAPPDATA")/mise"
     ;;
 *)
-    windows=
-    mise_data="$HOME/.local/share/mise"
     curl -fsSL https://mise.run | sh
     ;;
 esac
-export PATH="$HOME/.local/bin:$PATH"
-mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
-set -- --name "CI User" --email ci@example.com
-if [ -n "${E2E_SHELL:-}" ]; then set -- "$@" --shell "$E2E_SHELL"; fi
-mise exec -- dotfiles init "$@" </dev/null
-mise exec -- dotfiles apply </dev/null
-# Like a new terminal, where the shell config activates mise.
-export PATH="$mise_data/shims:$PATH"
-
-grep -q "shell = \"$sh\"" "$HOME/.config/dotfiles/config.toml"
-# apply downloaded the zsh plugins: the first terminal doesn't clone them.
-if [ "$sh" = zsh ]; then test -s "$HOME/.config/zsh/plugins.zsh"; fi
-# bash is always configured; zsh only when chosen.
-test -e "$HOME/.bashrc"
-if [ "$sh" = bash ]; then test ! -e "$HOME/.zshrc"; fi
-if [ -n "$windows" ]; then
-    # The drive is a directory of the backup: C:\Users\me -> backup\C\Users\me.
-    grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup/$(cygpath -m "$rc" | sed 's/://')"
-    # No tmux on Windows, so no config for it.
-    test ! -e "$HOME/.tmux.conf"
-else
-    grep -q 'alias old=yes' "$HOME/.local/state/dotfiles/backup$rc"
-fi
-
-# The new interactive shell has the tools, from mise's activation
-# (installs/), not only from the shims on this PATH.
-tools="dotfiles starship atuin fzf micro rg fd prek"
-newshell="-ic"
-# Windows terminals (MSYS2, Git Bash) and macOS Terminal start login shells:
-# ~/.bash_profile.
-mac=
 if [ "$(uname)" = Darwin ]; then mac=1; fi
+export PATH="$HOME/.local/bin:$PATH"
+# Windows terminals (MSYS2, Git Bash) and macOS Terminal start login shells.
+newshell="-ic"
 if [ -n "$windows$mac" ]; then newshell="-lic"; fi
-PATH=$term_path "$sh" "$newshell" "command -v $tools && alias ll && command -v starship | grep -q /installs/" </dev/null
-# They run (a binary built for a newer glibc fails here).
-for t in starship atuin fzf micro rg fd prek; do
-    PATH=$term_path "$sh" "$newshell" "$t --version" </dev/null >/dev/null || { echo "$t does not run"; exit 1; }
+
+# The fleet's way: `go run` of the commit, nothing installed.
+go_run_apply() {
+    mise exec go@latest -- go run "github.com/guettli/dotfiles@$DOTFILES_REF" apply "$@" </dev/null
+}
+
+case "$from" in
+fresh)
+    mise use -g go "go:github.com/guettli/dotfiles@$DOTFILES_REF"
+    mise exec -- dotfiles init --name "CI User" --email ci@example.com </dev/null >"$HOME/apply1.log" 2>&1 ||
+        { cat "$HOME/apply1.log"; exit 1; }
+    email=ci@example.com
+    ;;
+existing)
+    mkdir -p "$HOME/.config/dotfiles"
+    cat >"$HOME/.config/dotfiles/config.toml" <<'EOT'
+name = "Dot User"
+personal_email = "dot@example.com"
+profile = "guettli"
+EOT
+    mise use -g "github:guettli/dotfiles@$old"
+    mise exec -- dotfiles apply </dev/null
+    test -f "$HOME/.config/shell/common.sh"
+    test -f "$HOME/.config/mise/conf.d/dotfiles.toml"
+    grep -q 'Managed by dotfiles' "$rc"
+    # The fleet passes --force (DOTFILES_APPLY_FORCE).
+    go_run_apply --force >"$HOME/apply1.log" 2>&1 || { cat "$HOME/apply1.log"; exit 1; }
+    email=dot@example.com
+    ;;
+*)
+    echo "unknown E2E_FROM $from"
+    exit 2
+    ;;
+esac
+cat "$HOME/apply1.log"
+grep -q 'dotfiles is now shellenv' "$HOME/apply1.log"
+# (On Windows, the running dotfiles program is left for the next run.)
+if [ -z "$windows" ] || [ "$from" = existing ]; then grep -q 'Took over from dotfiles' "$HOME/apply1.log"; fi
+
+# A second run changes nothing. On Windows the first could not remove the
+# dotfiles program it ran (go: install): this one does, the third is quiet.
+runs=1
+if [ -n "$windows" ] && [ "$from" = fresh ]; then runs=2; fi
+for i in $(seq "$runs"); do
+    go_run_apply >"$HOME/again.log" 2>&1 || { cat "$HOME/again.log"; exit 1; }
+    cat "$HOME/again.log"
 done
-# ... and starship (the prompt) and atuin (Ctrl-R) are set up in it, not
-# only on PATH: their init exports these (not inherited from the terminal
-# the test runs in).
-PATH=$term_path env -u STARSHIP_SHELL -u ATUIN_SESSION -u ATUIN_SHLVL \
-    "$sh" "$newshell" 'test -n "$STARSHIP_SHELL" && test -n "$ATUIN_SESSION"' </dev/null
+grep -q 'dotfiles is now shellenv' "$HOME/again.log"
+if grep '✅ Applied\|✅ Added\|✅ Created\|✅ Set\|is yours\|🗑\|Took over\|Installing shellenv' "$HOME/again.log" |
+    grep -v completions; then exit 1; fi
 
-# A second apply changes nothing.
-dotfiles apply </dev/null | tee "$HOME/apply2.log"
-# (Generated completions may come only now: the first kubectl start can take
-# longer than apply waits, e.g. on a fresh Windows runner.)
-if grep '✅ Applied' "$HOME/apply2.log" | grep -v completions; then exit 1; fi
-
-# The "tools installed" check recognizes dotfiles' own mise config in the
-# path mise reports (on Windows with other slashes or case). With mise's go,
-# but not in this directory: the repo's mise.toml is not trusted.
-go=$(cd "$HOME" && mise which go)
-DOTFILES_LIVE_MISE=1 "$go" test -count=1 -v -run 'TestMiseSourcePathLive$' .
-
-# An installer appends to the rc file: apply moves it to ~/.<shell>rc.local.
-echo 'export FROM_INSTALLER=1' >>"$rc"
-dotfiles apply </dev/null
-grep -q FROM_INSTALLER "$rc.local"
-if grep -q FROM_INSTALLER "$rc"; then exit 1; fi
-test "$(PATH=$term_path "$sh" "$newshell" 'echo $FROM_INSTALLER' </dev/null 2>/dev/null | tail -n1)" = 1
-
-# git uses the configured identity.
-test "$(git config user.email)" = ci@example.com
-
-# Installed with mise: doctor has nothing to say about how ...
-if dotfiles doctor | grep 'install.sh'; then exit 1; fi
-# ... but reports a program left over from the former install.sh.
-mkdir -p "$HOME/.local/bin"
-cp "$(mise which dotfiles)" "$HOME/.local/bin/dotfiles"
-dotfiles doctor | grep -q 'left over from the former install.sh'
-rm "$HOME/.local/bin/dotfiles"
-dotfiles tips >/dev/null
-
-# Uninstall restores the old rc file.
-dotfiles uninstall --yes
+# shellenv is installed with mise (as "latest") and set up ...
+mise ls github:guettli/shellenv | grep -q latest
+head -n1 "$rc" | grep -q '>>> shellenv >>>'
 grep -q 'alias old=yes' "$rc"
-test ! -e "$HOME/.config/shell/common.sh"
-test ! -e "$HOME/.config/git/config"
-# ... and the ~/.bash_profile apply created on Windows and macOS.
-if [ -n "$windows$mac" ]; then test ! -e "$HOME/.bash_profile"; fi
+test "$(git config --global user.email)" = "$email"
+if [ "$from" = existing ]; then grep -q 'profile = "guettli"' "$HOME/.config/shellenv/config.toml"; fi
+# ... and dotfiles is gone: its program, files and config.
+for tool in github:guettli/dotfiles go:github.com/guettli/dotfiles; do
+    test "$(mise ls "$tool" -J | tr -d ' \n')" = "[]"
+done
+for f in .config/shell/common.sh .config/shell/profile.sh .config/mise/conf.d/dotfiles.toml \
+    .config/dotfiles .local/bin/dotfiles; do
+    if [ -e "$HOME/$f" ]; then echo "~/$f is still there"; exit 1; fi
+done
+
+# A new interactive shell has shellenv and the tools, but no dotfiles.
+PATH=$term_path bash "$newshell" "command -v shellenv starship atuin fzf micro rg fd prek && alias ll" </dev/null
+if PATH=$term_path bash "$newshell" 'command -v dotfiles' </dev/null; then exit 1; fi
+PATH=$term_path bash "$newshell" 'shellenv doctor' </dev/null >"$HOME/doctor.log" 2>&1 || true
+cat "$HOME/doctor.log"
+if grep 'dotfiles' "$HOME/doctor.log"; then exit 1; fi
+
+# The other commands forward to shellenv.
+go_run() { mise exec go@latest -- go run "github.com/guettli/dotfiles@$DOTFILES_REF" "$@" </dev/null; }
+go_run diff | grep -q 'Diff complete'
+go_run tips | grep -q shellenv
+go_run uninstall | grep -q 'shellenv uninstall'
 echo "e2e OK"
