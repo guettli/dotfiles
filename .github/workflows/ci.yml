@@ -103,7 +103,8 @@ jobs:
       - name: MSYS2's HOME is the Windows home
         if: matrix.shell == 'msys2'
         shell: msys2 {0}
-        run: sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
+        run: |
+          sed -i 's/^db_home:.*/db_home: windows/' /etc/nsswitch.conf
       - name: e2e (MSYS2, HOME is the Windows home)
         if: matrix.shell == 'msys2'
         shell: msys2 {0}
