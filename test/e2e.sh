@@ -64,8 +64,8 @@ EOT
     test -f "$HOME/.config/shell/common.sh"
     test -f "$HOME/.config/mise/conf.d/dotfiles.toml"
     grep -q 'Managed by dotfiles' "$rc"
-    # The fleet passes --force (DOTFILES_APPLY_FORCE).
-    go_run_apply --force >"$HOME/apply1.log" 2>&1 || { cat "$HOME/apply1.log"; exit 1; }
+    # Like tc's fleet timer: without --force (DOTFILES_APPLY_FORCE=false).
+    go_run_apply >"$HOME/apply1.log" 2>&1 || { cat "$HOME/apply1.log"; exit 1; }
     email=dot@example.com
     ;;
 *)
@@ -82,8 +82,11 @@ if [ -z "$windows" ] || [ "$from" = existing ]; then grep -q 'Took over from dot
 # dotfiles program it ran (go: install): this one does, the third is quiet.
 runs=1
 if [ -n "$windows" ] && [ "$from" = fresh ]; then runs=2; fi
+# (existing: with --force, which the fleet may pass: still nothing to do.)
+force=
+if [ "$from" = existing ]; then force=--force; fi
 for i in $(seq "$runs"); do
-    go_run_apply >"$HOME/again.log" 2>&1 || { cat "$HOME/again.log"; exit 1; }
+    go_run_apply $force >"$HOME/again.log" 2>&1 || { cat "$HOME/again.log"; exit 1; }
     cat "$HOME/again.log"
 done
 grep -q 'dotfiles is now shellenv' "$HOME/again.log"

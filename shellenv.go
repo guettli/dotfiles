@@ -51,7 +51,7 @@ func fromMise(path string) bool {
 	}
 	for _, p := range paths {
 		p = filepath.ToSlash(p)
-		if strings.Contains(p, "/mise/shims/") || strings.Contains(p, "/mise/installs/") {
+		if strings.Contains(p, "mise/shims/") || strings.Contains(p, "mise/installs/") {
 			return true
 		}
 	}
