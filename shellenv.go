@@ -42,6 +42,22 @@ func installedShellenv(home string) []string {
 	return []string{path}
 }
 
+// fromMise reports whether path is mise's shim or install of a program.
+// (A shim is a link to mise itself: check the path before resolving it.)
+func fromMise(path string) bool {
+	paths := []string{path}
+	if real, err := filepath.EvalSymlinks(path); err == nil {
+		paths = append(paths, real)
+	}
+	for _, p := range paths {
+		p = filepath.ToSlash(p)
+		if strings.Contains(p, "/mise/shims/") || strings.Contains(p, "/mise/installs/") {
+			return true
+		}
+	}
+	return false
+}
+
 // pinnedShellenv runs shellenvVersion with mise; mise installs it if
 // needed, without changing its config.
 func pinnedShellenv() []string {
@@ -53,6 +69,17 @@ func pinnedShellenv() []string {
 func installShellenv(home string) ([]string, error) {
 	if shellenv := installedShellenv(home); shellenv != nil {
 		return shellenv, nil
+	}
+	// An older shellenv from install.sh (~/.local/bin): it updates itself.
+	// A second one from mise would leave the old one first on PATH.
+	if path, err := exec.LookPath("shellenv"); err == nil && !fromMise(path) {
+		fmt.Printf("⬇️  Updating shellenv: %s update --no-apply\n", path)
+		if code := runIn(home, path, "update", "--no-apply"); code == 0 {
+			if shellenv := installedShellenv(home); shellenv != nil {
+				return shellenv, nil
+			}
+		}
+		fmt.Printf("⚠️  could not update %s, installing shellenv with mise\n", path)
 	}
 	spec := shellenvTool + "@" + shellenvVersion
 	fmt.Printf("⬇️  Installing shellenv %s: mise install %s && mise use -g %s\n", shellenvVersion, spec, shellenvTool)

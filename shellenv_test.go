@@ -57,3 +57,15 @@ func TestUninstallTellsShellenv(t *testing.T) {
 		t.Error("uninstall should fail")
 	}
 }
+
+func TestFromMise(t *testing.T) {
+	for path, want := range map[string]bool{
+		"/home/me/.local/share/mise/shims/shellenv":                                   true,
+		"/home/me/.local/share/mise/installs/github-guettli-shellenv/0.1.15/shellenv": true,
+		"/home/me/.local/bin/shellenv":                                                false,
+	} {
+		if got := fromMise(path); got != want {
+			t.Errorf("fromMise(%s) = %v, want %v", path, got, want)
+		}
+	}
+}

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"runtime/debug"
 	"strings"
 )
@@ -106,14 +107,21 @@ func hello() {
 // runApply installs shellenv, runs `shellenv apply` (which takes over the
 // dotfiles install), then removes what is left of the dotfiles program.
 func runApply(command string, args []string) int {
-	sargs, fs, ok := parseFlags(command, args, "force")
+	var passThrough []string
+	if command != "init" { // init's --force meant: overwrite the config
+		passThrough = []string{"force"}
+	}
+	sargs, fs, ok := parseFlags(command, args, passThrough...)
 	if !ok {
 		return 2
 	}
 	hello()
-	if v := fs.Lookup("config").Value.String(); v != "" {
-		fmt.Printf("❌ --config is not supported any more: shellenv imports ~/.config/dotfiles/config.toml.\n")
-		return 2
+	for _, name := range []string{"config", "profile", "org-url", "org-email"} {
+		if fs.Lookup(name).Value.String() != "" {
+			fmt.Printf("❌ --%s is not supported any more. shellenv imports ~/.config/dotfiles/config.toml;\n", name)
+			fmt.Printf("   or set profile and orgs in ~/.config/shellenv/config.toml, see %s#configuration\n", shellenvURL)
+			return 2
+		}
 	}
 	home, err := os.UserHomeDir()
 	if err != nil {
@@ -131,12 +139,12 @@ func runApply(command string, args []string) int {
 	if command == "update" && fs.Lookup("no-apply").Value.String() == "true" {
 		return 0
 	}
+	if command == "init" {
+		setIdentity(home, fs.Lookup("name").Value.String(), fs.Lookup("email").Value.String())
+	}
 	code := runIn(home, append(shellenv, append([]string{"apply"}, sargs...)...)...)
 	if code != 0 {
 		return code
-	}
-	if command == "init" {
-		setIdentity(fs.Lookup("name").Value.String(), fs.Lookup("email").Value.String())
 	}
 	removeDotfiles(home)
 	return 0
@@ -182,15 +190,17 @@ func haveMise() bool {
 }
 
 // setIdentity sets git's user.name and user.email (from `dotfiles init
-// --name --email`) if they are not set yet. After `shellenv apply`, so
-// ~/.gitconfig exists and git writes there.
-func setIdentity(name, email string) {
+// --name --email`) if git has none yet. Before `shellenv apply`, so it does
+// not ask for them. In ~/.gitconfig, the user's file: without --file, git
+// would write to ~/.config/git/config (managed) if ~/.gitconfig is missing.
+func setIdentity(home, name, email string) {
 	for key, value := range map[string]string{"user.name": name, "user.email": email} {
 		if value == "" || gitGlobal(key) != "" {
 			continue
 		}
-		if out, err := exec.Command("git", "config", "--global", key, value).CombinedOutput(); err != nil {
-			fmt.Printf("⚠️  git config --global %s: %v: %s\n", key, err, strings.TrimSpace(string(out)))
+		out, err := exec.Command("git", "config", "--file", filepath.Join(home, ".gitconfig"), key, value).CombinedOutput()
+		if err != nil {
+			fmt.Printf("⚠️  git config %s: %v: %s\n", key, err, strings.TrimSpace(string(out)))
 		}
 	}
 }
